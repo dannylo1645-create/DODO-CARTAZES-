@@ -50,10 +50,10 @@ export function Editor(props: { engine: PosterEngine; initial: Sheet | null; inc
     toast({ text: 'Salvo no histórico', kind: 'ok' });
   };
 
-  const onPdf = () => {
+  const onPdf = async () => {
     if (!requireContent()) return;
-    downloadBlob(engine.pdfBlob(sheet), engine.fileName(sheet));
-    toast({ text: 'PDF gerado', kind: 'ok' });
+    const saved = await downloadBlob(engine.pdfBlob(sheet), engine.fileName(sheet));
+    toast(saved ? { text: 'PDF gerado', kind: 'ok' } : { text: 'Não foi possível salvar o PDF', kind: 'error' });
   };
 
   const onPrint = async () => {
@@ -62,6 +62,7 @@ export function Editor(props: { engine: PosterEngine; initial: Sheet | null; inc
     try {
       const r = await printer.print({ sheet });
       if (!r.ok) toast({ text: r.message ?? 'Falha ao imprimir', kind: 'error' });
+      else if (r.message) toast({ text: r.message, kind: 'info' });
     } finally {
       setBusy(false);
     }

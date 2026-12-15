@@ -1,12 +1,23 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+import { viteSingleFile } from 'vite-plugin-singlefile';
 
-export default defineConfig({
+/**
+ * `vite build --mode standalone` gera UM único arquivo HTML (fontes e código embutidos)
+ * que abre com dois cliques no computador, sem servidor e sem internet. Sem PWA nesse modo.
+ */
+
+export default defineConfig(({ mode }) => ({
   base: './',
+  define: { __STANDALONE__: JSON.stringify(mode === 'standalone') },
+  resolve: mode === 'standalone'
+    ? { alias: { 'virtual:pwa-register': fileURLToPath(new URL('./src/stubs/pwa-register.ts', import.meta.url)) } }
+    : {},
   plugins: [
     react(),
-    VitePWA({
+    mode === 'standalone' ? viteSingleFile() : VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
@@ -34,7 +45,9 @@ export default defineConfig({
       },
     }),
   ],
-  build: { chunkSizeWarningLimit: 900 },
+  build: mode === 'standalone'
+    ? { outDir: 'dist-standalone', assetsInlineLimit: () => true, chunkSizeWarningLimit: 4000 }
+    : { chunkSizeWarningLimit: 900 },
   server: { host: true, port: 5173 },
   preview: { host: true, port: 4173 },
-});
+}));

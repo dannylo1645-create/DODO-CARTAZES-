@@ -9,8 +9,22 @@ import { toSavedSheet } from '@dodo/cartazes-core';
  * repositório aqui (mesma interface Repository<SavedSheet>).
  */
 function createRepository(): Repository<SavedSheet> {
-  if (typeof indexedDB === 'undefined') return new MemoryRepository<SavedSheet>();
-  return new IndexedDbRepository<SavedSheet>('dodo-cartazes', 'historico');
+  const memory = new MemoryRepository<SavedSheet>();
+  if (typeof indexedDB === 'undefined') return memory;
+  const idb = new IndexedDbRepository<SavedSheet>('dodo-cartazes', 'historico');
+  // Se o navegador bloquear o IndexedDB (ex.: moldura protegida), usa memória sem travar a tela.
+  let target: Promise<Repository<SavedSheet>> | null = null;
+  const pick = () =>
+    (target ??= idb.list().then(
+      () => idb as Repository<SavedSheet>,
+      () => memory,
+    ));
+  return {
+    get: (id) => pick().then((r) => r.get(id)),
+    list: () => pick().then((r) => r.list()),
+    put: (item) => pick().then((r) => r.put(item)),
+    delete: (id) => pick().then((r) => r.delete(id)),
+  };
 }
 
 export const historyRepo = createRepository();

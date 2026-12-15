@@ -1,6 +1,7 @@
 import type { PosterEngine, PrintJob, PrintProvider, PrintResult } from '@dodo/cartazes-core';
 import { fontFaceCss } from '../fonts';
 import { downloadBlob } from '../download';
+import { inClaudeArtifact } from '../host';
 
 const isIOS = () =>
   /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -20,6 +21,13 @@ export class BrowserPrintProvider implements PrintProvider {
   }
 
   async print(job: PrintJob): Promise<PrintResult> {
+    // Dentro da página do Claude o navegador bloqueia a impressão direta: entrega o PDF.
+    if (inClaudeArtifact()) {
+      const saved = await downloadBlob(this.engine.pdfBlob(job.sheet), this.engine.fileName(job.sheet));
+      return saved
+        ? { ok: true, target: 'browser', message: 'PDF salvo: abra o arquivo e imprima em A4, tamanho real' }
+        : { ok: false, target: 'browser', message: 'Não foi possível salvar o PDF aqui' };
+    }
     // No iPhone/iPad a impressão de iframes é instável: abre o PDF (A4 exato) para imprimir.
     if (isIOS()) {
       const blob = this.engine.pdfBlob(job.sheet);
