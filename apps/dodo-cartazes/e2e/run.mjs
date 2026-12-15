@@ -122,10 +122,17 @@ ok((await printTexts()).filter((t) => t === 'OFERTA').length === 3, 'oferta defi
 
 // linhas de corte
 const lines = async () => page.$$eval('[data-testid=sheet-preview] svg line', (l) => l.length);
-ok((await lines()) === 2 + 4 * 4, 'linhas de corte: divisões e laterais de cada cartaz');
-await page.click('text=Linhas de corte');
+const cut = (name) => page.click(`.cut-switch [role=radio]:text-is("${name}")`);
+ok((await lines()) === 2 + 4 * 4, 'linhas de corte em toda a volta (divisões e laterais)');
+await cut('Só do meio');
+ok((await lines()) === 2, 'linhas de corte só do meio');
+await cut('Sem');
 ok((await lines()) === 0, 'linhas de corte desativadas');
-await page.click('text=Linhas de corte');
+await cut('Em toda a volta');
+// título do topo vale para todos, mesmo com escolha individual
+await headline('NOVIDADE');
+ok((await printTexts()).filter((t) => t === 'NOVIDADE').length === 4, 'título do topo aplica em todos os produtos');
+await headline('OFERTA');
 
 // 7) PDF
 const [download] = await Promise.all([page.waitForEvent('download'), page.click('[data-testid=btn-pdf]')]);

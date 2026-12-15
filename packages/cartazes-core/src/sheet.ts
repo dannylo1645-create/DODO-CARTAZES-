@@ -1,4 +1,4 @@
-import type { FormatId, Headline, PaperColor, Poster, SavedSheet, Sheet } from '@dodo/types';
+import type { CutMode, FormatId, Headline, PaperColor, Poster, SavedSheet, Sheet } from '@dodo/types';
 import { HEADLINE_TEXT, UNIT_LABELS } from '@dodo/types';
 import { newId } from '@dodo/shared';
 import { getFormat } from './formats';
@@ -107,6 +107,17 @@ export function setOfferDefault(sheet: Sheet, offerDefault: boolean): Sheet {
 
 export function setHeadline(sheet: Sheet, headline: Headline): Sheet {
   return touch(sheet, { headline, offerDefault: headline !== 'off' });
+}
+
+/** Título geral aplicado a TODOS os cartazes (apaga escolhas individuais). */
+export function applyHeadlineToAll(sheet: Sheet, headline: Headline): Sheet {
+  const slots = sheet.slots.map((p) => (p ? { ...p, offer: 'inherit' as const } : p));
+  return touch(sheet, { headline, offerDefault: headline !== 'off', slots });
+}
+
+/** Linhas de corte: 'none' desliga, 'middle' só divisões, 'all' divisões + laterais. */
+export function setCutMode(sheet: Sheet, mode: CutMode | 'none'): Sheet {
+  return mode === 'none' ? touch(sheet, { cutLines: false }) : touch(sheet, { cutLines: true, cutMode: mode });
 }
 
 export function setCutLines(sheet: Sheet, cutLines: boolean): Sheet {

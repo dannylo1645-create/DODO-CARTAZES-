@@ -1,7 +1,7 @@
 import type { FormatId, Headline, PaperColor, Poster, Sheet } from '@dodo/types';
 import {
   clearSheet, clearSlot, sheetHeadline, createSheet, duplicateSlot, isPosterEmpty, repeatInAll, setCutLines, setFormat,
-  setHeadline, setPaper, swapSlots, updateAllPosters, updatePoster,
+  applyHeadlineToAll, setCutMode, setPaper, swapSlots, updateAllPosters, updatePoster,
 } from '@dodo/cartazes-core';
 
 /** Estado da tela de criação. Toda regra de cartaz vem do @dodo/cartazes-core. */
@@ -18,7 +18,7 @@ export type EditorAction =
   | { type: 'load'; sheet: Sheet }
   | { type: 'paper'; paper: PaperColor }
   | { type: 'headline'; headline: Headline }
-  | { type: 'cutLines'; on: boolean }
+  | { type: 'cutLines'; mode: 'none' | 'middle' | 'all' }
   | { type: 'format'; format: FormatId }
   | { type: 'select'; index: number }
   | { type: 'sameForAll'; on: boolean }
@@ -46,9 +46,9 @@ export function editorReducer(state: EditorState, a: EditorAction): EditorState 
     case 'paper':
       return { ...state, sheet: setPaper(sheet, a.paper) };
     case 'headline':
-      return { ...state, sheet: setHeadline(sheet, a.headline) };
+      return { ...state, sheet: applyHeadlineToAll(sheet, a.headline) };
     case 'cutLines':
-      return { ...state, sheet: setCutLines(sheet, a.on) };
+      return { ...state, sheet: setCutMode(sheet, a.mode) };
     case 'format': {
       let next = setFormat(sheet, a.format);
       const n = next.slots.length;

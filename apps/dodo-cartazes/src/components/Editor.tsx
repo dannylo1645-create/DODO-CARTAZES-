@@ -122,10 +122,21 @@ export function Editor(props: { engine: PosterEngine; initial: Sheet | null; inc
             A4 {fmt.orientation === 'landscape' ? 'horizontal' : 'vertical'}{fmt.group !== 'full' && ` · ${fmt.label}`}
             {swapFrom != null && <b className="swap-tip"> · Toque no espaço de destino</b>}
           </span>
-          <label className="switch">
-            <input type="checkbox" checked={sheet.cutLines} onChange={(e) => dispatch({ type: 'cutLines', on: e.target.checked })} />
-            <span>Linhas de corte</span>
-          </label>
+          <div className="cut-control">
+            <span>Linhas de corte:</span>
+            <Segmented<'none' | 'middle' | 'all'>
+              label="Linhas de corte"
+              size="sm"
+              className="cut-switch"
+              value={!sheet.cutLines ? 'none' : (sheet.cutMode ?? 'all')}
+              onChange={(mode) => dispatch({ type: 'cutLines', mode })}
+              options={[
+                { value: 'none', label: 'Sem' },
+                { value: 'middle', label: 'Só do meio' },
+                { value: 'all', label: 'Em toda a volta' },
+              ]}
+            />
+          </div>
         </div>
         <div className="preview-stage">
           <Preview

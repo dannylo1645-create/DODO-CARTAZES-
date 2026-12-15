@@ -3,6 +3,9 @@ import type { Cents, Entity, UnitCode } from './common';
 /** Cor física do papel colocado na impressora. */
 export type PaperColor = 'white' | 'yellow';
 
+/** Linhas de corte. */
+export type CutMode = 'middle' | 'all';
+
 /**
  * Título (selo) do cartaz. 'on' = OFERTA, 'promo' = PROMOÇÃO, 'new' = NOVIDADE, 'off' = sem título.
  * (O nome "offer" foi mantido por compatibilidade com folhas já salvas.)
@@ -53,6 +56,8 @@ export interface Sheet extends Entity {
   /** Título geral (padrão para cartazes com offer = 'inherit'). */
   headline?: Headline;
   cutLines: boolean;
+  /** Quando cutLines = true: 'middle' só as divisões da folha; 'all' também as laterais de cada cartaz (padrão). */
+  cutMode?: CutMode;
   /** Um item por espaço do formato; null = espaço vazio (não recebe tinta). */
   slots: (Poster | null)[];
   createdAt: string;

@@ -57,7 +57,7 @@ export function layoutSheet(sheet: Sheet, measurer: TextMeasurer, template: Post
     const empty = isPosterEmpty(poster);
     if (!empty) {
       ops.push(...layoutPoster(poster!, resolveHeadlineText(sheet, index), area, measurer, template, template.printBackground[sheet.paper]));
-      if (sheet.cutLines) ops.push(...outline(area, template));
+      if (sheet.cutLines && (sheet.cutMode ?? 'all') === 'all') ops.push(...outline(area, template));
     }
     return { index, cell, area, empty };
   });

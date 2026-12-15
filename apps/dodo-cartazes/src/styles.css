@@ -157,6 +157,9 @@
   display: flex; justify-content: space-between; align-items: center; gap: 10px;
   padding: 10px 16px; font-size: 13px; color: var(--dodo-gray-700);
 }
+.cut-control { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.cut-switch button { background: #fff; padding: 4px 10px !important; min-height: 32px !important; }
+@media (max-width: 560px) { .cut-control > span { display: none; } .preview-info { font-size: 12px; } }
 .swap-tip { color: var(--dodo-blue-800); }
 .switch { display: flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer; user-select: none; }
 .switch input { width: 18px; height: 18px; accent-color: var(--dodo-blue-800); }
