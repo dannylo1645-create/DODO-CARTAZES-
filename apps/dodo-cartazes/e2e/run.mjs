@@ -79,6 +79,9 @@ for (const f of formats) {
 // 6) Quatro partes com produtos diferentes, seleção pela pré-visualização
 await page.click('.format-btn[title="4 partes horizontal"]');
 ok((await page.$$('[data-testid^=tab-]')).length === 4, 'abas PRODUTO 1 a 4');
+await page.click('.count-switch [role=radio]:text-is("2 produtos")');
+ok((await page.$$('[data-testid^=tab-]')).length === 2 && (await page.textContent('.preview-info')).includes('Lado a lado'), '2 produtos: lado a lado com duas abas');
+await page.click('.count-switch [role=radio]:text-is("4 produtos")');
 const items = [['tomate', '499'], ['cebola', '599'], ['batata', '649'], ['cenoura', '399']];
 for (let i = 0; i < 4; i++) {
   if (i % 2) await page.click(`[data-testid=slot-${i}]`);

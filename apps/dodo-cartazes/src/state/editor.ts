@@ -33,10 +33,8 @@ export type EditorAction =
 
 export function initialState(sheet?: Sheet | null): EditorState {
   const s = sheet ?? createSheet({ format: 'full-landscape', paper: 'white', offerDefault: true });
-  const n = s.slots.length;
-  const filled = s.slots.filter((p) => !isPosterEmpty(p));
-  const same = n > 1 && filled.length === n && filled.every((p) => JSON.stringify(p) === JSON.stringify(filled[0]));
-  return { sheet: s, selected: 0, sameForAll: same, swapFrom: null };
+  // Cada espaço é sempre um produto independente; "Repetir em todos" copia quando preciso.
+  return { sheet: s, selected: 0, sameForAll: false, swapFrom: null };
 }
 
 export function editorReducer(state: EditorState, a: EditorAction): EditorState {

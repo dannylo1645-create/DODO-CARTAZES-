@@ -116,6 +116,7 @@
 .headline-grid button:first-child { grid-column: 1 / -1; }
 .offer-switch { grid-auto-flow: row; grid-template-columns: repeat(4, 1fr); }
 .offer-switch button { font-size: 13px !important; padding: 6px 4px; }
+.hint { margin: 8px 0 0; padding: 10px 12px; border-radius: var(--dodo-radius-sm); background: #fff8d6; border: 1px solid #f0d873; font-size: 13px; color: var(--dodo-gray-700); }
 .slot-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
 .slot-actions button {
   border: 1px solid var(--dodo-gray-300); background: var(--dodo-gray-100); border-radius: 999px;

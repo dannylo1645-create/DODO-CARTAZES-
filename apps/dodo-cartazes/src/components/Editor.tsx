@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { PosterEngine } from '@dodo/cartazes-core';
 import { FORMATS, isPosterEmpty, sheetHeadline } from '@dodo/cartazes-core';
-import type { Headline, PaperColor, Sheet } from '@dodo/types';
+import type { FormatId, Headline, PaperColor, Sheet } from '@dodo/types';
 import { editorReducer, initialState } from '../state/editor';
 import { saveDraft } from '../services/draft';
 import { saveToHistory } from '../services/history';
@@ -12,6 +12,14 @@ import { PosterForm } from './PosterForm';
 import { Preview } from './Preview';
 import { Segmented } from './Segmented';
 import { useToast } from './Toast';
+
+/** Formato padrão para uma quantidade de produtos, mantendo a orientação atual da folha. */
+function formatForCount(n: number, orientation: 'portrait' | 'landscape'): FormatId {
+  const land = orientation === 'landscape';
+  if (n === 1) return land ? 'full-landscape' : 'full-portrait';
+  if (n === 2) return land ? 'half-side-by-side' : 'half-top-bottom';
+  return land ? 'quarters' : 'quarters-portrait';
+}
 
 export const HEADLINE_OPTIONS: { value: Headline; label: string }[] = [
   { value: 'on', label: 'OFERTA' },
@@ -134,22 +142,27 @@ export function Editor(props: { engine: PosterEngine; initial: Sheet | null; inc
       </section>
 
       <section className="panel controls" aria-label="Formato e produto">
+        <h2>Quantos produtos nesta folha?</h2>
+        <Segmented<'1' | '2' | '4'>
+          label="Quantos produtos nesta folha"
+          size="lg"
+          className="count-switch"
+          value={String(sheet.slots.length) as '1' | '2' | '4'}
+          onChange={(v) => dispatch({ type: 'format', format: formatForCount(Number(v), fmt.orientation) })}
+          options={[
+            { value: '1', label: '1 produto' },
+            { value: '2', label: '2 produtos' },
+            { value: '4', label: '4 produtos' },
+          ]}
+        />
+
         <h2>Formato</h2>
         <FormatPicker value={sheet.format} onChange={(format) => dispatch({ type: 'format', format })} />
-
-        {multi && (
-          <>
-            <h2>Espaços da folha</h2>
-            <Segmented<'same' | 'diff'>
-              label="Conteúdo dos espaços"
-              value={sameForAll ? 'same' : 'diff'}
-              onChange={(v) => dispatch({ type: 'sameForAll', on: v === 'same' })}
-              options={[
-                { value: 'same', label: 'Mesmo produto em todos' },
-                { value: 'diff', label: 'Produtos diferentes' },
-              ]}
-            />
-          </>
+        {fmt.group === 'half' && !multi && (
+          <p className="hint">
+            Este formato usa só metade da folha, com 1 produto. Para 2 produtos diferentes, escolha
+            <b> Em cima e embaixo</b> ou <b>Lado a lado</b>.
+          </p>
         )}
 
         {multi && !sameForAll ? (
@@ -190,7 +203,7 @@ export function Editor(props: { engine: PosterEngine; initial: Sheet | null; inc
               ) : (
                 <button type="button" className="warn" onClick={() => dispatch({ type: 'cancelSwap' })}>✕ Cancelar troca</button>
               ))}
-            {!sameForAll && <button type="button" onClick={() => dispatch({ type: 'repeatAll' })} data-testid="act-repeat">▦ Repetir em todos</button>}
+            {!sameForAll && <button type="button" onClick={() => dispatch({ type: 'repeatAll' })} data-testid="act-repeat">▦ Repetir este produto em todos</button>}
           </div>
         )}
       </section>
