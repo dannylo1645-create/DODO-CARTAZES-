@@ -18,6 +18,13 @@ export function fontFaceCss(): string {
 export async function loadFonts(): Promise<FontData> {
   const [display, body] = await Promise.all(
     [antonUrl, robotoUrl].map(async (u) => {
+      // fontes embutidas (arquivo único): decodifica direto, sem fetch (que pode ser bloqueado)
+      if (u.startsWith('data:')) {
+        const bin = atob(u.slice(u.indexOf(',') + 1));
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return bytes.buffer;
+      }
       const r = await fetch(u);
       if (!r.ok) throw new Error('Falha ao carregar fonte ' + u);
       return r.arrayBuffer();

@@ -164,6 +164,16 @@ describe('operações da folha', () => {
     const offers = l.ops.filter((o) => o.kind === 'text' && o.text === 'OFERTA');
     expect(offers.length).toBe(1);
   });
+  it('títulos OFERTA, PROMOÇÃO, NOVIDADE e sem título por cartaz', () => {
+    let s = createSheet({ format: 'quarters', headline: 'promo', slots: Array(4).fill({ name: 'X', price: 100 }) });
+    s = updatePoster(s, 1, { offer: 'new' });
+    s = updatePoster(s, 2, { offer: 'off' });
+    s = updatePoster(s, 3, { offer: 'on' });
+    const titles = layoutSheet(s, measurer).ops
+      .filter((o): o is TextOp => o.kind === 'text' && ['OFERTA', 'PROMOÇÃO', 'NOVIDADE'].includes(o.text))
+      .map((o) => o.text);
+    expect(titles).toEqual(['PROMOÇÃO', 'NOVIDADE', 'OFERTA']);
+  });
   it('trocar de formato preserva cartazes', () => {
     const s = setFormat(base, 'half-side-by-side');
     expect(s.slots.map((p) => p?.name)).toEqual(['TOMATE', 'CEBOLA']);

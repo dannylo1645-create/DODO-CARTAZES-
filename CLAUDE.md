@@ -53,7 +53,7 @@ comercial-dodo/
 | Diagramação | `layoutSheet()` gera operações de desenho em **mm** | mesma fonte de verdade para tela, impressão e PDF |
 | Medição de texto | tabelas de largura das próprias fontes via jsPDF + `glyph-metrics.json` | pré-visualização e PDF idênticos |
 | PDF | jsPDF, vetorial, fontes TTF embutidas, A4 real | sem perda de qualidade, 100% local, sem API paga |
-| Impressão | iframe isolado com SVG em tamanho físico e `@page { size: A4 <orientação>; margin: 0 }` | sem cabeçalhos/URLs/datas do navegador; iOS abre o PDF |
+| Impressão | aba nova (só o cartaz, diálogo abre sozinho; quadro invisível se o pop-up for bloqueado) com SVG em tamanho físico e `@page { size: A4 <orientação>; margin: 0 }` | sem cabeçalhos/URLs/datas do navegador; iOS abre o PDF |
 | Fontes | Anton (OFL) e Roboto Condensed Bold (Apache 2.0) em `packages/cartazes-core/fonts` | gratuitas, offline |
 | Armazenamento | `Repository<T>` em `@dodo/shared`; hoje `IndexedDbRepository` | troca futura por banco compartilhado sem mexer na UI |
 | Rascunho | `localStorage` (`dodo-cartazes:rascunho`) | não perde o trabalho ao recarregar |
@@ -78,8 +78,9 @@ comercial-dodo/
 1. Papel BRANCO/AMARELO muda só a **pré-visualização**; a camada impressa (PDF/impressão) nunca desenha a cor do papel.
 2. Amarelo impresso tem tonalidade fixa — **sem** controles de intensidade/saturação/opacidade.
 3. Espaço vazio **não recebe tinta** (nem fundo amarelo).
-4. SEM OFERTA remove a palavra e redistribui o espaço (nome e preço crescem). Oferta pode ser individual por cartaz.
-5. Nome sempre em MAIÚSCULAS; máscara de preço estilo caixa (499 → 4,99).
+4. Título do cartaz: OFERTA, PROMOÇÃO, NOVIDADE ou SEM TÍTULO (`Headline` em `@dodo/types`; campo `offer` do cartaz e `headline` da folha).
+   Sem título, o espaço é redistribuído (nome e preço crescem). Cada produto pode ter o seu título.
+5. Unidade "UN" aparece como **UND**. Nome sempre em MAIÚSCULAS; máscara de preço estilo caixa (499 → 4,99).
 6. Nenhum texto pode sair da área do cartaz ou sobrepor outro (há teste automatizado cobrindo todos os formatos).
 7. Geração 100% local: sem IA, sem API paga, funcionando offline depois do primeiro acesso.
 8. Lógica de cartaz fica no `@dodo/cartazes-core` (sem React/DOM), para poder ser exposta por API no futuro.
@@ -91,6 +92,7 @@ pnpm install                    # instalar tudo (Node ≥ 20, pnpm 10)
 pnpm dev:cartazes               # desenvolvimento em http://localhost:5173
 pnpm build:cartazes             # build de produção em apps/dodo-cartazes/dist
 pnpm preview:cartazes           # servir o build em http://localhost:4173
+pnpm --filter @dodo/cartazes build:standalone  # UM arquivo HTML (dist-standalone) que abre com dois cliques, offline
 pnpm test                       # testes unitários de todos os pacotes (Vitest)
 pnpm typecheck                  # checagem de tipos
 pnpm --filter @dodo/cartazes test:e2e   # teste ponta a ponta (precisa do preview rodando)

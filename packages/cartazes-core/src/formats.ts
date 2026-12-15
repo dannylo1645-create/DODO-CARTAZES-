@@ -79,7 +79,7 @@ export const FORMATS: Record<FormatId, FormatDef> = {
     slots: [left, right], divisions: [vLine],
   },
   quarters: {
-    id: 'quarters', group: 'quarter', label: 'Quatro partes', orientation: 'landscape',
+    id: 'quarters', group: 'quarter', label: '4 partes horizontal', orientation: 'landscape',
     slots: [
       { x: 0, y: 0, w: HALF_L, h: QH },
       { x: HALF_L, y: 0, w: HALF_L, h: QH },
@@ -87,6 +87,16 @@ export const FORMATS: Record<FormatId, FormatDef> = {
       { x: HALF_L, y: QH, w: HALF_L, h: QH },
     ],
     divisions: [vLine, { x1: 0, y1: QH, x2: L.w, y2: QH }],
+  },
+  'quarters-portrait': {
+    id: 'quarters-portrait', group: 'quarter', label: '4 partes vertical', orientation: 'portrait',
+    slots: [
+      { x: 0, y: 0, w: QH, h: HALF_P },
+      { x: QH, y: 0, w: QH, h: HALF_P },
+      { x: 0, y: HALF_P, w: QH, h: HALF_P },
+      { x: QH, y: HALF_P, w: QH, h: HALF_P },
+    ],
+    divisions: [{ x1: QH, y1: 0, x2: QH, y2: P.h }, hLine],
   },
 };
 
@@ -97,7 +107,7 @@ export const FORMAT_GROUPS: { group: FormatGroup; label: string; formats: Format
     label: 'Meia folha',
     formats: ['half-top', 'half-bottom', 'half-top-bottom', 'half-left', 'half-right', 'half-side-by-side'],
   },
-  { group: 'quarter', label: 'Quatro partes', formats: ['quarters'] },
+  { group: 'quarter', label: 'Quatro partes', formats: ['quarters', 'quarters-portrait'] },
 ];
 
 export function getFormat(id: FormatId): FormatDef {

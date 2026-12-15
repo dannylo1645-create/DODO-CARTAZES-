@@ -42,10 +42,16 @@ ok((await page.inputValue('[data-testid=input-name]')) === 'TOMATE', 'nome conve
 let texts = await printTexts();
 ok(texts.includes('OFERTA') && texts.includes('TOMATE') && texts.includes('4') && texts.includes(',99'), 'pré-visualização em tempo real');
 
-// 2) Sem oferta remove a palavra
-await page.click('text=SEM OFERTA');
-ok(!(await printTexts()).includes('OFERTA'), 'SEM OFERTA remove a palavra do cabeçalho');
-await page.click('text=COM OFERTA');
+// 2) Títulos: PROMOÇÃO, NOVIDADE, sem título
+const headline = (name) => page.click(`.offer-switch [role=radio]:text-is("${name}")`);
+await headline('PROMOÇÃO');
+ok((await printTexts()).includes('PROMOÇÃO'), 'título PROMOÇÃO');
+await headline('NOVIDADE');
+ok((await printTexts()).includes('NOVIDADE'), 'título NOVIDADE');
+await headline('SEM TÍTULO');
+ok(!(await printTexts()).some((t) => ['OFERTA', 'PROMOÇÃO', 'NOVIDADE'].includes(t)), 'SEM TÍTULO remove o cabeçalho');
+await headline('OFERTA');
+ok((await page.textContent('.unit-grid')).includes('UND'), 'unidade UND');
 
 // 3) Papel amarelo muda só a pré-visualização
 await page.click('text=PAPEL AMARELO');
@@ -60,22 +66,23 @@ ok((await printTexts()).includes('DÚZIA'), 'unidade personalizada');
 await page.click('.unit-grid >> text=KG');
 
 // 5) Todos os formatos
-const formats = ['A4 vertical', 'Metade superior', 'Metade inferior', 'Em cima e embaixo', 'Metade esquerda', 'Metade direita', 'Lado a lado', 'Quatro partes', 'A4 horizontal'];
+const formats = ['A4 vertical', 'Metade superior', 'Metade inferior', 'Em cima e embaixo', 'Metade esquerda', 'Metade direita', 'Lado a lado', '4 partes horizontal', '4 partes vertical', 'A4 horizontal'];
 for (const f of formats) {
   await page.click(`.format-btn[title="${f}"]`);
   const slots = await page.$$('[data-testid^=slot-]');
   const ratio = await page.$eval('[data-testid=sheet-preview]', (el) => el.getBoundingClientRect().width / el.getBoundingClientRect().height);
-  const expected = ['A4 vertical', 'Metade superior', 'Metade inferior', 'Em cima e embaixo'].includes(f) ? 210 / 297 : 297 / 210;
+  const expected = ['A4 vertical', 'Metade superior', 'Metade inferior', 'Em cima e embaixo', '4 partes vertical'].includes(f) ? 210 / 297 : 297 / 210;
   ok(Math.abs(ratio - expected) < 0.01 && slots.length > 0, `formato ${f}: proporção A4 e ${slots.length} espaço(s)`);
   if (SHOTS) await shot(page, `fmt-${f.replace(/\s/g, '-')}`);
 }
 
 // 6) Quatro partes com produtos diferentes, seleção pela pré-visualização
-await page.click('.format-btn[title="Quatro partes"]');
-await page.click('text=Produtos diferentes');
+await page.click('.format-btn[title="4 partes horizontal"]');
+ok((await page.$$('[data-testid^=tab-]')).length === 4, 'abas PRODUTO 1 a 4');
 const items = [['tomate', '499'], ['cebola', '599'], ['batata', '649'], ['cenoura', '399']];
 for (let i = 0; i < 4; i++) {
-  await page.click(`[data-testid=slot-${i}]`);
+  if (i % 2) await page.click(`[data-testid=slot-${i}]`);
+  else await page.click(`[data-testid=tab-${i}]`);
   await page.fill('[data-testid=input-name]', items[i][0]);
   await page.fill('[data-testid=input-price]', items[i][1]);
 }
@@ -103,7 +110,7 @@ await page.click('[data-testid=slot-2]');
 ok((await page.inputValue('[data-testid=input-name]')) === 'CEBOLA', 'trocar posição pela pré-visualização');
 
 // oferta individual
-await page.click('.poster-form >> text=Sem oferta');
+await page.click('.poster-form [role=radio]:text-is("Sem título")');
 ok((await printTexts()).filter((t) => t === 'OFERTA').length === 3, 'oferta definida individualmente');
 
 // linhas de corte
@@ -121,25 +128,14 @@ const mm = (v) => (Number(v) * 25.4) / 72;
 ok(pdf.startsWith('%PDF') && Math.round(mm(box[1])) === 297 && Math.round(mm(box[2])) === 210, `PDF A4 horizontal (${download.suggestedFilename()})`);
 ok((pdf.match(/\/Type \/Page\b/g) || []).length === 1, 'PDF com uma única página');
 
-// 8) Impressão: documento isolado só com o cartaz
-await page.evaluate(() => {
-  window.__printed = null;
-  const orig = HTMLIFrameElement.prototype;
-  const desc = Object.getOwnPropertyDescriptor(orig, 'contentWindow');
-  Object.defineProperty(orig, 'contentWindow', {
-    configurable: true,
-    get() {
-      const w = desc.get.call(this);
-      if (w) w.print = () => { window.__printed = this.contentDocument.documentElement.outerHTML; };
-      return w;
-    },
-  });
-});
-await page.click('[data-testid=btn-print]');
-await page.waitForFunction(() => window.__printed, null, { timeout: 5000 });
-const printed = await page.evaluate(() => window.__printed);
-ok(/@page\s*\{\s*size:\s*A4 landscape;\s*margin:\s*0/.test(printed), 'impressão: @page A4 horizontal sem margens do navegador');
-ok(!printed.includes('#FBE870') && !printed.includes('IMPRIMIR') && printed.includes('BATATA'), 'impressão: só a camada impressa (sem cor do papel e sem interface)');
+// 8) Impressão: abre aba nova só com o cartaz, sem salvar arquivo
+const [tab] = await Promise.all([ctx.waitForEvent('page'), page.click('[data-testid=btn-print]')]);
+await tab.waitForSelector('svg text');
+const printed = await tab.content();
+ok(/@page\s*\{\s*size:\s*A4 landscape;\s*margin:\s*0/.test(printed), 'impressão: aba nova com @page A4 horizontal sem margens');
+ok(!printed.includes('#FBE870') && !printed.includes('BAIXAR PDF') && printed.includes('BATATA'), 'impressão: só a camada impressa (sem cor do papel e sem interface)');
+if (SHOTS) await tab.screenshot({ path: `${SHOTS}/05-aba-impressao.png` });
+await tab.close();
 
 // 9) Salvar e histórico
 await page.click('[data-testid=btn-save]');

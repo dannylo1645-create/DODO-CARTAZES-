@@ -7,7 +7,7 @@ export type UnitCode = (typeof UNIT_CODES)[number];
 
 export const UNIT_LABELS: Record<UnitCode, string> = {
   KG: 'KG',
-  UN: 'UN',
+  UN: 'UND',
   PCT: 'PCT',
   CX: 'CX',
   BANDEJA: 'BANDEJA',

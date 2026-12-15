@@ -1,7 +1,7 @@
-import type { FormatId, PaperColor, Poster, Sheet } from '@dodo/types';
+import type { FormatId, Headline, PaperColor, Poster, Sheet } from '@dodo/types';
 import {
-  clearSheet, clearSlot, createSheet, duplicateSlot, isPosterEmpty, repeatInAll, setCutLines, setFormat,
-  setOfferDefault, setPaper, swapSlots, updateAllPosters, updatePoster,
+  clearSheet, clearSlot, sheetHeadline, createSheet, duplicateSlot, isPosterEmpty, repeatInAll, setCutLines, setFormat,
+  setHeadline, setPaper, swapSlots, updateAllPosters, updatePoster,
 } from '@dodo/cartazes-core';
 
 /** Estado da tela de criação. Toda regra de cartaz vem do @dodo/cartazes-core. */
@@ -17,7 +17,7 @@ export interface EditorState {
 export type EditorAction =
   | { type: 'load'; sheet: Sheet }
   | { type: 'paper'; paper: PaperColor }
-  | { type: 'offerDefault'; on: boolean }
+  | { type: 'headline'; headline: Headline }
   | { type: 'cutLines'; on: boolean }
   | { type: 'format'; format: FormatId }
   | { type: 'select'; index: number }
@@ -47,8 +47,8 @@ export function editorReducer(state: EditorState, a: EditorAction): EditorState 
       return initialState(a.sheet);
     case 'paper':
       return { ...state, sheet: setPaper(sheet, a.paper) };
-    case 'offerDefault':
-      return { ...state, sheet: setOfferDefault(sheet, a.on) };
+    case 'headline':
+      return { ...state, sheet: setHeadline(sheet, a.headline) };
     case 'cutLines':
       return { ...state, sheet: setCutLines(sheet, a.on) };
     case 'format': {
@@ -94,7 +94,7 @@ export function editorReducer(state: EditorState, a: EditorAction): EditorState 
       return { ...state, sheet: clearSheet(sheet), selected: 0, swapFrom: null };
     case 'newSheet': {
       // Nova folha: mesmo papel/formato/oferta, sem cartazes, novo id no histórico.
-      const fresh = createSheet({ format: sheet.format, paper: sheet.paper, offerDefault: sheet.offerDefault, cutLines: sheet.cutLines });
+      const fresh = createSheet({ format: sheet.format, paper: sheet.paper, headline: sheetHeadline(sheet), cutLines: sheet.cutLines });
       return { ...state, sheet: fresh, selected: 0, swapFrom: null };
     }
   }

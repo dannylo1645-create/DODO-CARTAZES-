@@ -1,13 +1,15 @@
 import { useRef } from 'react';
-import type { OfferMode, Poster, UnitCode } from '@dodo/types';
+import type { Headline, OfferMode, Poster, UnitCode } from '@dodo/types';
 import { UNIT_CODES, UNIT_LABELS } from '@dodo/types';
 import { centsFromDigits, formatCents } from '@dodo/shared';
 import { emptyPoster } from '@dodo/cartazes-core';
 import { Segmented } from './Segmented';
 
+const HEADLINE_SHORT: Record<Headline, string> = { on: 'oferta', promo: 'promoção', new: 'novidade', off: 'sem título' };
+
 export function PosterForm(props: {
   poster: Poster | null;
-  offerDefault: boolean;
+  headlineDefault: Headline;
   onChange: (patch: Partial<Poster>) => void;
   nameRef?: React.RefObject<HTMLInputElement | null>;
 }) {
@@ -91,16 +93,19 @@ export function PosterForm(props: {
       </label>
 
       <div className="field">
-        <span>Oferta neste cartaz</span>
+        <span>Título deste produto</span>
         <Segmented<OfferMode>
-          label="Oferta neste cartaz"
+          label="Título deste produto"
           size="sm"
+          className="headline-grid"
           value={p.offer}
           onChange={(offer) => props.onChange({ offer })}
           options={[
-            { value: 'inherit', label: `Padrão (${props.offerDefault ? 'com' : 'sem'})` },
-            { value: 'on', label: 'Com oferta' },
-            { value: 'off', label: 'Sem oferta' },
+            { value: 'inherit', label: `Igual à folha (${HEADLINE_SHORT[props.headlineDefault]})` },
+            { value: 'on', label: 'Oferta' },
+            { value: 'promo', label: 'Promoção' },
+            { value: 'new', label: 'Novidade' },
+            { value: 'off', label: 'Sem título' },
           ]}
         />
       </div>

@@ -4,7 +4,7 @@ import type { FontRole } from './fonts';
 import type { Line, Orientation, Rect } from './formats';
 import { getFormat, sheetSize } from './formats';
 import type { TextMeasurer } from './measure';
-import { isPosterEmpty, resolveOffer, unitText } from './sheet';
+import { isPosterEmpty, resolveHeadlineText, unitText } from './sheet';
 import type { PosterTemplate } from './template';
 import { PROVISIONAL_TEMPLATE } from './template';
 
@@ -56,7 +56,7 @@ export function layoutSheet(sheet: Sheet, measurer: TextMeasurer, template: Post
     const poster = sheet.slots[index];
     const empty = isPosterEmpty(poster);
     if (!empty) {
-      ops.push(...layoutPoster(poster!, resolveOffer(sheet, index), area, measurer, template));
+      ops.push(...layoutPoster(poster!, resolveHeadlineText(sheet, index), area, measurer, template));
     }
     return { index, cell, area, empty };
   });
@@ -143,7 +143,8 @@ function textBlock(f: Fitted, font: FontRole, x: number, w: number, y: number, f
 }
 
 /** Diagramação de um cartaz dentro da área impressa. */
-export function layoutPoster(p: Poster, offer: boolean, area: Rect, m: TextMeasurer, t: PosterTemplate): DrawOp[] {
+export function layoutPoster(p: Poster, headline: string | null, area: Rect, m: TextMeasurer, t: PosterTemplate): DrawOp[] {
+  const offer = headline !== null;
   const ops: DrawOp[] = [{ kind: 'rect', ...area, fill: t.printYellow }];
   const pad = Math.min(area.w, area.h) * t.paddingRatio;
   const x = area.x + pad;
@@ -154,9 +155,9 @@ export function layoutPoster(p: Poster, offer: boolean, area: Rect, m: TextMeasu
   let cursor = area.y + pad;
   let bottom = area.y + area.h - pad;
 
-  // Cabeçalho OFERTA (só existe quando ativado — sem ele o espaço é redistribuído).
-  if (offer) {
-    const f = fitSingle('OFERTA', 'display', W * S, H * t.layout.offerHeight * S, m);
+  // Título (OFERTA / PROMOÇÃO / NOVIDADE). Sem título o espaço é redistribuído.
+  if (headline) {
+    const f = fitSingle(headline, 'display', W * S, H * t.layout.offerHeight * S, m);
     ops.push(...textBlock(f, 'display', x, W, cursor, t.colors.offer, m));
     cursor += blockHeight(f) + gap;
   }

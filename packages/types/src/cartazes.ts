@@ -3,8 +3,20 @@ import type { Cents, Entity, UnitCode } from './common';
 /** Cor física do papel colocado na impressora. */
 export type PaperColor = 'white' | 'yellow';
 
-/** Oferta de um cartaz: herda o padrão da folha ou força com/sem. */
-export type OfferMode = 'inherit' | 'on' | 'off';
+/**
+ * Título (selo) do cartaz. 'on' = OFERTA, 'promo' = PROMOÇÃO, 'new' = NOVIDADE, 'off' = sem título.
+ * (O nome "offer" foi mantido por compatibilidade com folhas já salvas.)
+ */
+export type Headline = 'on' | 'promo' | 'new' | 'off';
+/** No cartaz: herda o padrão da folha ('inherit') ou escolhe um título. */
+export type OfferMode = 'inherit' | Headline;
+
+export const HEADLINE_TEXT: Record<Headline, string | null> = {
+  on: 'OFERTA',
+  promo: 'PROMOÇÃO',
+  new: 'NOVIDADE',
+  off: null,
+};
 
 export type FormatId =
   | 'full-landscape'
@@ -15,7 +27,8 @@ export type FormatId =
   | 'half-left'
   | 'half-right'
   | 'half-side-by-side'
-  | 'quarters';
+  | 'quarters'
+  | 'quarters-portrait';
 
 /** Conteúdo de um cartaz. */
 export interface Poster {
@@ -35,8 +48,10 @@ export interface Poster {
 export interface Sheet extends Entity {
   format: FormatId;
   paper: PaperColor;
-  /** Configuração geral de oferta (padrão para cartazes com offer = 'inherit'). */
+  /** Legado: padrão COM/SEM OFERTA. Usado só quando `headline` não existe. */
   offerDefault: boolean;
+  /** Título geral (padrão para cartazes com offer = 'inherit'). */
+  headline?: Headline;
   cutLines: boolean;
   /** Um item por espaço do formato; null = espaço vazio (não recebe tinta). */
   slots: (Poster | null)[];

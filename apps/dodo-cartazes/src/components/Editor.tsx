@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { PosterEngine } from '@dodo/cartazes-core';
-import { FORMATS, isPosterEmpty } from '@dodo/cartazes-core';
-import type { PaperColor, Sheet } from '@dodo/types';
+import { FORMATS, isPosterEmpty, sheetHeadline } from '@dodo/cartazes-core';
+import type { Headline, PaperColor, Sheet } from '@dodo/types';
 import { editorReducer, initialState } from '../state/editor';
 import { saveDraft } from '../services/draft';
 import { saveToHistory } from '../services/history';
@@ -12,6 +12,13 @@ import { PosterForm } from './PosterForm';
 import { Preview } from './Preview';
 import { Segmented } from './Segmented';
 import { useToast } from './Toast';
+
+export const HEADLINE_OPTIONS: { value: Headline; label: string }[] = [
+  { value: 'on', label: 'OFERTA' },
+  { value: 'promo', label: 'PROMOÇÃO' },
+  { value: 'new', label: 'NOVIDADE' },
+  { value: 'off', label: 'SEM TÍTULO' },
+];
 
 export function Editor(props: { engine: PosterEngine; initial: Sheet | null; incoming: { sheet: Sheet; nonce: number } | null }) {
   const { engine } = props;
@@ -91,16 +98,13 @@ export function Editor(props: { engine: PosterEngine; initial: Sheet | null; inc
             { value: 'yellow', label: <><i className="swatch yellow" />PAPEL AMARELO</>, hint: 'Folha amarela: margens continuam amarelas' },
           ]}
         />
-        <Segmented<'on' | 'off'>
-          label="Oferta"
+        <Segmented<Headline>
+          label="Título do cartaz"
           size="lg"
           className="offer-switch"
-          value={sheet.offerDefault ? 'on' : 'off'}
-          onChange={(v) => dispatch({ type: 'offerDefault', on: v === 'on' })}
-          options={[
-            { value: 'on', label: 'COM OFERTA' },
-            { value: 'off', label: 'SEM OFERTA' },
-          ]}
+          value={sheetHeadline(sheet)}
+          onChange={(headline) => dispatch({ type: 'headline', headline })}
+          options={HEADLINE_OPTIONS}
         />
       </section>
 
@@ -145,30 +149,32 @@ export function Editor(props: { engine: PosterEngine; initial: Sheet | null; inc
                 { value: 'diff', label: 'Produtos diferentes' },
               ]}
             />
-            {!sameForAll && (
-              <div className="slot-picker" role="tablist" aria-label="Escolher espaço">
-                {sheet.slots.map((p, i) => (
-                  <button
-                    key={i}
-                    type="button"
-                    role="tab"
-                    aria-selected={selected === i}
-                    className={`slot-chip ${selected === i ? 'on' : ''} ${isPosterEmpty(p) ? 'empty' : ''}`}
-                    onClick={() => dispatch({ type: 'select', index: i })}
-                  >
-                    <b>{i + 1}</b>
-                    <span>{isPosterEmpty(p) ? 'vazio' : p!.name || 'sem nome'}</span>
-                  </button>
-                ))}
-              </div>
-            )}
           </>
         )}
 
-        <h2>{multi && !sameForAll ? `Cartaz do espaço ${selected + 1}` : 'Produto'}</h2>
+        {multi && !sameForAll ? (
+          <div className="product-tabs" role="tablist" aria-label="Produtos da folha">
+            {sheet.slots.map((p, i) => (
+              <button
+                key={i}
+                type="button"
+                role="tab"
+                aria-selected={selected === i}
+                data-testid={`tab-${i}`}
+                className={`product-tab ${selected === i ? 'on' : ''} ${isPosterEmpty(p) ? 'empty' : ''}`}
+                onClick={() => dispatch({ type: 'select', index: i })}
+              >
+                <b>PRODUTO {i + 1}</b>
+                <span>{isPosterEmpty(p) ? 'vazio' : p!.name || 'sem nome'}</span>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <h2>Produto</h2>
+        )}
         <PosterForm
           poster={sheet.slots[selected]}
-          offerDefault={sheet.offerDefault}
+          headlineDefault={sheetHeadline(sheet)}
           nameRef={nameRef}
           onChange={(patch) => dispatch({ type: 'edit', patch })}
         />

@@ -1,4 +1,4 @@
-import type { FormatId, OfferMode, PaperColor, Sheet, UnitCode } from '@dodo/types';
+import type { FormatId, Headline, OfferMode, PaperColor, Sheet, UnitCode } from '@dodo/types';
 import { parsePrice } from '@dodo/shared';
 import { FORMATS } from './formats';
 import { createSheet, emptyPoster } from './sheet';
@@ -26,6 +26,8 @@ export interface BuildSheetInput {
   format?: FormatId;
   paper?: PaperColor;
   offer?: boolean;
+  /** Título geral: 'on' OFERTA, 'promo' PROMOÇÃO, 'new' NOVIDADE, 'off' sem. */
+  headline?: Headline;
   cutLines?: boolean;
   products: ProductInput[];
   /** Repete o primeiro produto em todos os espaços do formato. */
@@ -49,7 +51,7 @@ export function buildSheet(input: BuildSheetInput): Sheet {
     }),
   );
   const slots = input.repeat && posters[0] ? Array.from({ length: count }, () => ({ ...posters[0] })) : posters;
-  return createSheet({ format, paper: input.paper, offerDefault: input.offer ?? true, cutLines: input.cutLines, slots });
+  return createSheet({ format, paper: input.paper, offerDefault: input.offer ?? true, headline: input.headline, cutLines: input.cutLines, slots });
 }
 
 /** Formato sugerido pela quantidade de produtos. */

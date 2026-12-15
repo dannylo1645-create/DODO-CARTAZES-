@@ -1,5 +1,5 @@
-import type { FormatId, PaperColor, Poster, SavedSheet, Sheet } from '@dodo/types';
-import { UNIT_LABELS } from '@dodo/types';
+import type { FormatId, Headline, PaperColor, Poster, SavedSheet, Sheet } from '@dodo/types';
+import { HEADLINE_TEXT, UNIT_LABELS } from '@dodo/types';
 import { newId } from '@dodo/shared';
 import { getFormat } from './formats';
 
@@ -28,16 +28,33 @@ export function unitText(p: Poster): string {
   return UNIT_LABELS[p.unit];
 }
 
-export function resolveOffer(sheet: Sheet, index: number): boolean {
+/** Título geral da folha (compatível com folhas antigas que só tinham offerDefault). */
+export function sheetHeadline(sheet: Sheet): Headline {
+  return sheet.headline ?? (sheet.offerDefault ? 'on' : 'off');
+}
+
+/** Título efetivo de um cartaz: o dele ou o geral da folha. */
+export function resolveHeadline(sheet: Sheet, index: number): Headline {
   const p = sheet.slots[index];
-  if (!p || p.offer === 'inherit') return sheet.offerDefault;
-  return p.offer === 'on';
+  if (!p || p.offer === 'inherit') return sheetHeadline(sheet);
+  return p.offer;
+}
+
+/** Texto do título do cartaz (null = sem título). */
+export function resolveHeadlineText(sheet: Sheet, index: number): string | null {
+  return HEADLINE_TEXT[resolveHeadline(sheet, index)];
+}
+
+/** Compatibilidade: true quando o cartaz tem algum título. */
+export function resolveOffer(sheet: Sheet, index: number): boolean {
+  return resolveHeadlineText(sheet, index) !== null;
 }
 
 export interface CreateSheetOptions {
   format?: FormatId;
   paper?: PaperColor;
   offerDefault?: boolean;
+  headline?: Headline;
   cutLines?: boolean;
   slots?: (Partial<Poster> | null)[];
 }
@@ -54,7 +71,8 @@ export function createSheet(opts: CreateSheetOptions = {}): Sheet {
     id: newId(),
     format,
     paper: opts.paper ?? 'white',
-    offerDefault: opts.offerDefault ?? true,
+    offerDefault: opts.headline ? opts.headline !== 'off' : (opts.offerDefault ?? true),
+    headline: opts.headline ?? ((opts.offerDefault ?? true) ? 'on' : 'off'),
     cutLines: opts.cutLines ?? true,
     slots,
     createdAt: now,
@@ -84,7 +102,11 @@ export function setPaper(sheet: Sheet, paper: PaperColor): Sheet {
 }
 
 export function setOfferDefault(sheet: Sheet, offerDefault: boolean): Sheet {
-  return touch(sheet, { offerDefault });
+  return touch(sheet, { offerDefault, headline: offerDefault ? 'on' : 'off' });
+}
+
+export function setHeadline(sheet: Sheet, headline: Headline): Sheet {
+  return touch(sheet, { headline, offerDefault: headline !== 'off' });
 }
 
 export function setCutLines(sheet: Sheet, cutLines: boolean): Sheet {
