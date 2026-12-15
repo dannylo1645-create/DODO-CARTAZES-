@@ -113,7 +113,7 @@ describe('diagramação', () => {
   });
 
   it('espaços vazios não recebem tinta', () => {
-    const sheet = createSheet({ format: 'quarters', cutLines: false, slots: [{ name: 'TOMATE', price: 499 }] });
+    const sheet = createSheet({ format: 'quarters', paper: 'yellow', cutLines: false, slots: [{ name: 'TOMATE', price: 499 }] });
     const l = layoutSheet(sheet, measurer);
     expect(l.ops.filter((o) => o.kind === 'rect').length).toBe(1);
     expect(l.slots.filter((s) => s.empty).length).toBe(3);
@@ -124,6 +124,8 @@ describe('diagramação', () => {
     const on = layoutSheet(createSheet({ format: 'quarters', cutLines: true }), measurer);
     const off = layoutSheet(createSheet({ format: 'quarters', cutLines: false }), measurer);
     expect(on.ops.filter((o) => o.kind === 'line').length).toBe(2);
+    const filled = layoutSheet(createSheet({ format: 'quarters', cutLines: true, slots: [{ name: 'A', price: 1 }] }), measurer);
+    expect(filled.ops.filter((o) => o.kind === 'line').length).toBe(2 + 4); // divisões + laterais do cartaz
     expect(off.ops.filter((o) => o.kind === 'line').length).toBe(0);
   });
 
@@ -132,10 +134,16 @@ describe('diagramação', () => {
     for (const op of l.ops) if (op.kind !== 'line') expect(op.y).toBeLessThan(148.5);
   });
 
-  it('papel não entra nas operações de impressão', () => {
+  it('papel branco imprime cartaz sem fundo; papel amarelo imprime o amarelo', () => {
+    const rects = (paper: 'white' | 'yellow') =>
+      layoutSheet(createSheet({ paper, slots: [{ name: 'X', price: 1 }] }), measurer).ops.filter((o) => o.kind === 'rect').length;
+    expect(rects('white')).toBe(0);
+    expect(rects('yellow')).toBe(1);
+  });
+  it('cor do papel não é desenhada na impressão', () => {
     const a = layoutSheet(createSheet({ paper: 'white', slots: [{ name: 'X', price: 1 }] }), measurer);
     const b = layoutSheet(createSheet({ paper: 'yellow', slots: [{ name: 'X', price: 1 }] }), measurer);
-    expect(a.ops).toEqual(b.ops);
+    expect(a.ops.filter((o) => o.kind !== 'rect')).toEqual(b.ops.filter((o) => o.kind !== 'rect'));
     expect(engine.svg(createSheet({ paper: 'yellow' }), { mode: 'print' })).not.toContain(a.template.paperPreview.yellow);
     expect(engine.svg(createSheet({ paper: 'yellow' }), { mode: 'preview' })).toContain(a.template.paperPreview.yellow);
   });

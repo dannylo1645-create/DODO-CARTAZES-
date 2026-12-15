@@ -10,6 +10,8 @@ export interface PosterTemplate {
   name: string;
   /** Amarelo impresso — tonalidade fixa (sem controles para o usuário). */
   printYellow: string;
+  /** Fundo impresso conforme o papel: no branco não imprime fundo (cartaz branco), no amarelo imprime o amarelo. */
+  printBackground: { white: string | null; yellow: string | null };
   /** Cores usadas apenas na pré-visualização para representar o papel físico. */
   paperPreview: { white: string; yellow: string };
   colors: { offer: string; name: string; price: string; unit: string; complement: string; cutLine: string };
@@ -39,6 +41,7 @@ export const PROVISIONAL_TEMPLATE: PosterTemplate = {
   id: 'provisorio-v1',
   name: 'Modelo provisório',
   printYellow: '#FFE100',
+  printBackground: { white: null, yellow: '#FFE100' },
   paperPreview: { white: '#FFFFFF', yellow: '#FBE870' },
   colors: {
     offer: '#D7101B',

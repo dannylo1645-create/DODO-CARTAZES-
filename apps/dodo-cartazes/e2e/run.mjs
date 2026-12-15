@@ -57,6 +57,10 @@ ok((await page.textContent('.unit-grid')).includes('UND'), 'unidade UND');
 await page.click('text=PAPEL AMARELO');
 const paperFill = await page.$eval('[data-testid=sheet-preview] svg rect', (r) => r.getAttribute('fill'));
 ok(paperFill === '#FBE870', 'papel amarelo representado na pré-visualização');
+ok((await yellowRects()) === 1, 'papel amarelo: fundo amarelo impresso');
+await page.click('text=PAPEL BRANCO');
+ok((await yellowRects()) === 0, 'papel branco: cartaz sem fundo amarelo');
+await page.click('text=PAPEL AMARELO');
 await shot(page, '01-folha-inteira');
 
 // 4) Unidade OUTRA
@@ -118,7 +122,7 @@ ok((await printTexts()).filter((t) => t === 'OFERTA').length === 3, 'oferta defi
 
 // linhas de corte
 const lines = async () => page.$$eval('[data-testid=sheet-preview] svg line', (l) => l.length);
-ok((await lines()) === 2, 'linhas de corte ativas');
+ok((await lines()) === 2 + 4 * 4, 'linhas de corte: divisões e laterais de cada cartaz');
 await page.click('text=Linhas de corte');
 ok((await lines()) === 0, 'linhas de corte desativadas');
 await page.click('text=Linhas de corte');

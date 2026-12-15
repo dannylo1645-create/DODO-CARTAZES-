@@ -75,7 +75,9 @@ comercial-dodo/
 
 ### Regras de negócio que não podem quebrar
 
-1. Papel BRANCO/AMARELO muda só a **pré-visualização**; a camada impressa (PDF/impressão) nunca desenha a cor do papel.
+1. Papel BRANCO = cartaz sem fundo (não imprime amarelo; pedido do usuário em 15/12/2026). Papel AMARELO = imprime o amarelo fixo
+   por cima (margens continuam amarelas). A cor do papel em si só aparece na pré-visualização, nunca no PDF/impressão.
+1b. Com "Linhas de corte" ligado, cada cartaz preenchido ganha linhas tracejadas nas quatro laterais, além das divisões da folha.
 2. Amarelo impresso tem tonalidade fixa — **sem** controles de intensidade/saturação/opacidade.
 3. Espaço vazio **não recebe tinta** (nem fundo amarelo).
 4. Título do cartaz: OFERTA, PROMOÇÃO, NOVIDADE ou SEM TÍTULO (`Headline` em `@dodo/types`; campo `offer` do cartaz e `headline` da folha).

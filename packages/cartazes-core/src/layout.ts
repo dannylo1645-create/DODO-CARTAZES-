@@ -56,7 +56,8 @@ export function layoutSheet(sheet: Sheet, measurer: TextMeasurer, template: Post
     const poster = sheet.slots[index];
     const empty = isPosterEmpty(poster);
     if (!empty) {
-      ops.push(...layoutPoster(poster!, resolveHeadlineText(sheet, index), area, measurer, template));
+      ops.push(...layoutPoster(poster!, resolveHeadlineText(sheet, index), area, measurer, template, template.printBackground[sheet.paper]));
+      if (sheet.cutLines) ops.push(...outline(area, template));
     }
     return { index, cell, area, empty };
   });
@@ -65,6 +66,17 @@ export function layoutSheet(sheet: Sheet, measurer: TextMeasurer, template: Post
     for (const d of fmt.divisions) ops.push(cutLine(d, w, h, template));
   }
   return { width: w, height: h, orientation: fmt.orientation, paper: sheet.paper, ops, slots, template };
+}
+
+/** Linhas de corte nas quatro laterais de um cartaz preenchido. */
+function outline(a: Rect, t: PosterTemplate): DrawOp[] {
+  const base = { kind: 'line' as const, stroke: t.colors.cutLine, width: 0.25, dash: [3, 2] };
+  return [
+    { ...base, x1: a.x, y1: a.y, x2: a.x + a.w, y2: a.y },
+    { ...base, x1: a.x, y1: a.y + a.h, x2: a.x + a.w, y2: a.y + a.h },
+    { ...base, x1: a.x, y1: a.y, x2: a.x, y2: a.y + a.h },
+    { ...base, x1: a.x + a.w, y1: a.y, x2: a.x + a.w, y2: a.y + a.h },
+  ];
 }
 
 function cutLine(d: Line, w: number, h: number, t: PosterTemplate): DrawOp {
@@ -143,9 +155,12 @@ function textBlock(f: Fitted, font: FontRole, x: number, w: number, y: number, f
 }
 
 /** Diagramação de um cartaz dentro da área impressa. */
-export function layoutPoster(p: Poster, headline: string | null, area: Rect, m: TextMeasurer, t: PosterTemplate): DrawOp[] {
+export function layoutPoster(
+  p: Poster, headline: string | null, area: Rect, m: TextMeasurer, t: PosterTemplate,
+  background: string | null = t.printYellow,
+): DrawOp[] {
   const offer = headline !== null;
-  const ops: DrawOp[] = [{ kind: 'rect', ...area, fill: t.printYellow }];
+  const ops: DrawOp[] = background ? [{ kind: 'rect', ...area, fill: background }] : [];
   const pad = Math.min(area.w, area.h) * t.paddingRatio;
   const x = area.x + pad;
   const W = area.w - 2 * pad;
