@@ -1,0 +1,188 @@
+import type { FormatId, PaperColor, Poster, SavedSheet, Sheet } from '@dodo/types';
+import { UNIT_LABELS } from '@dodo/types';
+import { newId } from '@dodo/shared';
+import { getFormat } from './formats';
+
+/**
+ * Operações puras (imutáveis) sobre folhas e cartazes.
+ * Todas retornam uma NOVA folha — facilitam desfazer, salvar e uso via API.
+ */
+
+export function emptyPoster(partial: Partial<Poster> = {}): Poster {
+  return { price: null, unit: 'KG', offer: 'inherit', ...partial, name: normalizeName(partial.name ?? '') };
+}
+
+/** Nome do produto sempre em maiúsculas, sem espaços duplicados. */
+export function normalizeName(name: string): string {
+  return name.toLocaleUpperCase('pt-BR').replace(/\s+/g, ' ').replace(/^\s+/, '');
+}
+
+export function isPosterEmpty(p: Poster | null | undefined): boolean {
+  return !p || (!p.name.trim() && p.price == null && !(p.complement ?? '').trim());
+}
+
+/** Texto da unidade exibido no cartaz ('' = sem unidade). */
+export function unitText(p: Poster): string {
+  if (p.unit === 'SEM_UNIDADE') return '';
+  if (p.unit === 'OUTRA') return normalizeName(p.customUnit ?? '').trim();
+  return UNIT_LABELS[p.unit];
+}
+
+export function resolveOffer(sheet: Sheet, index: number): boolean {
+  const p = sheet.slots[index];
+  if (!p || p.offer === 'inherit') return sheet.offerDefault;
+  return p.offer === 'on';
+}
+
+export interface CreateSheetOptions {
+  format?: FormatId;
+  paper?: PaperColor;
+  offerDefault?: boolean;
+  cutLines?: boolean;
+  slots?: (Partial<Poster> | null)[];
+}
+
+export function createSheet(opts: CreateSheetOptions = {}): Sheet {
+  const format = opts.format ?? 'full-landscape';
+  const count = getFormat(format).slots.length;
+  const now = new Date().toISOString();
+  const slots: (Poster | null)[] = Array.from({ length: count }, (_, i) => {
+    const s = opts.slots?.[i];
+    return s ? emptyPoster(s) : null;
+  });
+  return {
+    id: newId(),
+    format,
+    paper: opts.paper ?? 'white',
+    offerDefault: opts.offerDefault ?? true,
+    cutLines: opts.cutLines ?? true,
+    slots,
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+function touch(sheet: Sheet, patch: Partial<Sheet>): Sheet {
+  return { ...sheet, ...patch, updatedAt: new Date().toISOString() };
+}
+
+/** Troca o formato preservando os cartazes já preenchidos (na ordem). */
+export function setFormat(sheet: Sheet, format: FormatId): Sheet {
+  const count = getFormat(format).slots.length;
+  const filled = sheet.slots;
+  const slots = Array.from({ length: count }, (_, i) => filled[i] ?? null);
+  // Se o novo formato tem menos espaços, tenta não perder cartazes preenchidos.
+  if (count < filled.length && slots.every((s) => isPosterEmpty(s))) {
+    const firstFilled = filled.find((s) => !isPosterEmpty(s));
+    if (firstFilled) slots[0] = firstFilled;
+  }
+  return touch(sheet, { format, slots });
+}
+
+export function setPaper(sheet: Sheet, paper: PaperColor): Sheet {
+  return touch(sheet, { paper });
+}
+
+export function setOfferDefault(sheet: Sheet, offerDefault: boolean): Sheet {
+  return touch(sheet, { offerDefault });
+}
+
+export function setCutLines(sheet: Sheet, cutLines: boolean): Sheet {
+  return touch(sheet, { cutLines });
+}
+
+export function updatePoster(sheet: Sheet, index: number, patch: Partial<Poster>): Sheet {
+  assertIndex(sheet, index);
+  const slots = [...sheet.slots];
+  const base = slots[index] ?? emptyPoster();
+  const next: Poster = { ...base, ...patch };
+  if (patch.name !== undefined) next.name = normalizeName(patch.name);
+  slots[index] = next;
+  return touch(sheet, { slots });
+}
+
+/** Aplica a mesma alteração a todos os espaços (modo "mesmo produto"). */
+export function updateAllPosters(sheet: Sheet, patch: Partial<Poster>, from = 0): Sheet {
+  const source = { ...(sheet.slots[from] ?? emptyPoster()), ...patch };
+  if (patch.name !== undefined) source.name = normalizeName(patch.name);
+  return touch(sheet, { slots: sheet.slots.map(() => ({ ...source })) });
+}
+
+export function clearSlot(sheet: Sheet, index: number): Sheet {
+  assertIndex(sheet, index);
+  const slots = [...sheet.slots];
+  slots[index] = null;
+  return touch(sheet, { slots });
+}
+
+/**
+ * Duplica o cartaz para o próximo espaço vazio (ou o próximo espaço, se todos
+ * estiverem ocupados). Retorna a folha e o índice de destino.
+ */
+export function duplicateSlot(sheet: Sheet, index: number): { sheet: Sheet; target: number } {
+  assertIndex(sheet, index);
+  const n = sheet.slots.length;
+  if (n < 2) return { sheet, target: index };
+  let target = -1;
+  for (let k = 1; k < n; k++) {
+    const i = (index + k) % n;
+    if (isPosterEmpty(sheet.slots[i])) { target = i; break; }
+  }
+  if (target === -1) target = (index + 1) % n;
+  const slots = [...sheet.slots];
+  slots[target] = sheet.slots[index] ? { ...sheet.slots[index]! } : null;
+  return { sheet: touch(sheet, { slots }), target };
+}
+
+export function swapSlots(sheet: Sheet, a: number, b: number): Sheet {
+  assertIndex(sheet, a);
+  assertIndex(sheet, b);
+  const slots = [...sheet.slots];
+  [slots[a], slots[b]] = [slots[b], slots[a]];
+  return touch(sheet, { slots });
+}
+
+export function repeatInAll(sheet: Sheet, index: number): Sheet {
+  assertIndex(sheet, index);
+  const src = sheet.slots[index];
+  return touch(sheet, { slots: sheet.slots.map(() => (src ? { ...src } : null)) });
+}
+
+/** Limpa todos os cartazes mantendo papel, formato e configurações. */
+export function clearSheet(sheet: Sheet): Sheet {
+  return touch(sheet, { slots: sheet.slots.map(() => null) });
+}
+
+/** Cópia com novo id (usada ao duplicar do histórico). */
+export function cloneSheet(sheet: Sheet): Sheet {
+  const now = new Date().toISOString();
+  const { savedAt: _a, searchText: _b, ...rest } = sheet as SavedSheet;
+  return { ...structuredClone(rest), id: newId(), createdAt: now, updatedAt: now };
+}
+
+export function toSavedSheet(sheet: Sheet): SavedSheet {
+  const { savedAt: _a, searchText: _b, ...rest } = sheet as SavedSheet;
+  return {
+    ...structuredClone(rest),
+    savedAt: new Date().toISOString(),
+    searchText: sheetProductNames(sheet).join(' | '),
+  };
+}
+
+export function sheetProductNames(sheet: Sheet): string[] {
+  return sheet.slots.filter((s): s is Poster => !isPosterEmpty(s)).map((s) => s.name.trim() || '(sem nome)');
+}
+
+/** Busca sem acentos e sem diferenciar maiúsculas. */
+export function matchesSearch(sheet: SavedSheet, query: string): boolean {
+  const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
+  const q = norm(query.trim());
+  if (!q) return true;
+  return norm(sheet.searchText || sheetProductNames(sheet).join(' ')).includes(q);
+}
+
+function assertIndex(sheet: Sheet, index: number) {
+  if (!Number.isInteger(index) || index < 0 || index >= sheet.slots.length) {
+    throw new Error(`Espaço ${index + 1} não existe neste formato`);
+  }
+}

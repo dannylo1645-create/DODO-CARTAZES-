@@ -1,0 +1,108 @@
+# CLAUDE.md — Comercial Dodó
+
+Instruções permanentes para qualquer sessão do Claude Code neste repositório.
+Leia este arquivo inteiro antes de alterar código. Converse com o usuário em **português do Brasil**.
+
+## O projeto
+
+Ecossistema de aplicativos próprios do supermercado **Comercial Dodó — Atacado e Varejo**:
+
+| App | Pasta | Status |
+| --- | --- | --- |
+| **Dodó Cartazes** — criação e impressão de cartazes de preços e ofertas | `apps/dodo-cartazes` | ✅ v0.1 funcional |
+| **Dodó Express** — atalhos de hortifrúti e açougue para os caixas | `apps/dodo-express` | ⏸ reservado |
+| **Dodó Gestão** — administração, operações e assistente Claude | `apps/dodo-gestao` | ⏸ reservado |
+
+**Regra:** não desenvolva, instale dependências nem crie serviços para o Dodó Express ou o Dodó Gestão
+até o usuário fornecer os requisitos de cada um. As pastas deles contêm apenas um README.
+
+## Arquitetura (monorepo pnpm)
+
+```
+comercial-dodo/
+├── apps/
+│   ├── dodo-cartazes/        React + Vite + PWA (interface do Dodó Cartazes)
+│   ├── dodo-express/         reservado
+│   └── dodo-gestao/          reservado
+├── packages/
+│   ├── types/                @dodo/types — tipos compartilhados (Poster, Sheet, UnitCode…)
+│   ├── shared/               @dodo/shared — dinheiro (centavos/máscara), ids, Repository (IndexedDB/memória)
+│   ├── ui/                   @dodo/ui — identidade visual (tokens CSS azul/branco + destaque por app)
+│   └── cartazes-core/        @dodo/cartazes-core — motor dos cartazes, SEM interface
+├── services/
+│   └── print-service/        contrato do futuro serviço de impressão no servidor Windows (não implementado)
+├── docs/                     documentação de uso, testes e decisões
+├── CLAUDE.md
+└── README.md
+```
+
+- Pacotes internos são **TypeScript-fonte** (`exports` apontam para `src/index.ts`); não há etapa de build
+  dos pacotes — o Vite/Vitest de cada app compila tudo. Dependência interna = `"workspace:*"`.
+- Cada app é independente (build, deploy e versão próprios), mas reutiliza `packages/*`.
+- Novos apps devem usar a mesma stack (Vite + React + TypeScript, PWA quando fizer sentido),
+  importar `@dodo/ui/tokens.css` + `@dodo/ui/base.css` e escolher sua cor de destaque em `tokens.css`.
+
+## Decisões técnicas
+
+| Tema | Decisão | Motivo |
+| --- | --- | --- |
+| Gerenciador | pnpm workspaces (`pnpm-workspace.yaml`) | monorepo leve, sem ferramentas extras |
+| Interface | React 19 + Vite 8 + TypeScript 5.9, CSS puro | leve, rápido, sem framework de UI pesado |
+| PWA | `vite-plugin-pwa` (generateSW, autoUpdate) | instalação em PC/celular/tablet e uso offline |
+| Dinheiro | sempre **centavos inteiros** (`Cents`) | evita erro de ponto flutuante |
+| Diagramação | `layoutSheet()` gera operações de desenho em **mm** | mesma fonte de verdade para tela, impressão e PDF |
+| Medição de texto | tabelas de largura das próprias fontes via jsPDF + `glyph-metrics.json` | pré-visualização e PDF idênticos |
+| PDF | jsPDF, vetorial, fontes TTF embutidas, A4 real | sem perda de qualidade, 100% local, sem API paga |
+| Impressão | iframe isolado com SVG em tamanho físico e `@page { size: A4 <orientação>; margin: 0 }` | sem cabeçalhos/URLs/datas do navegador; iOS abre o PDF |
+| Fontes | Anton (OFL) e Roboto Condensed Bold (Apache 2.0) em `packages/cartazes-core/fonts` | gratuitas, offline |
+| Armazenamento | `Repository<T>` em `@dodo/shared`; hoje `IndexedDbRepository` | troca futura por banco compartilhado sem mexer na UI |
+| Rascunho | `localStorage` (`dodo-cartazes:rascunho`) | não perde o trabalho ao recarregar |
+
+## Dodó Cartazes — onde mexer
+
+- **Visual do cartaz (modelo provisório):** `packages/cartazes-core/src/template.ts`. Cores, amarelo impresso
+  (fixo, `#FFE100`), margens, proporções. Quando chegarem as **imagens de referência** do supermercado,
+  ajuste este arquivo (e, se preciso, `layout.ts`). Não adicione logotipo, slogan ou bordas sem pedido.
+- **Formatos de folha:** `packages/cartazes-core/src/formats.ts` (A4 210 × 297 mm; meia folha; 4 partes 148,5 × 105 mm).
+- **Regras de diagramação:** `packages/cartazes-core/src/layout.ts` (auto-ajuste do nome em 1–2 linhas, preço com
+  R$ reduzido, centavos menores, unidade, OFERTA opcional, nada sai da área impressa).
+- **Operações (duplicar, trocar, limpar, repetir…):** `packages/cartazes-core/src/sheet.ts` — funções puras.
+- **Comandos para o futuro assistente Claude:** `packages/cartazes-core/src/commands.ts` (`buildSheet`, `CARTAZES_COMMANDS`).
+- **Impressão:** contrato em `packages/cartazes-core/src/print.ts`; provedores em `apps/dodo-cartazes/src/services/print/`
+  (`browser.ts` ativo, `local-server.ts` stub desativado). Contrato HTTP futuro em `services/print-service/README.md`.
+- **Histórico:** `apps/dodo-cartazes/src/services/history.ts` (IndexedDB `dodo-cartazes` / store `historico`).
+- **Interface:** `apps/dodo-cartazes/src/components/*`, estado em `src/state/editor.ts`, estilos em `src/styles.css`.
+
+### Regras de negócio que não podem quebrar
+
+1. Papel BRANCO/AMARELO muda só a **pré-visualização**; a camada impressa (PDF/impressão) nunca desenha a cor do papel.
+2. Amarelo impresso tem tonalidade fixa — **sem** controles de intensidade/saturação/opacidade.
+3. Espaço vazio **não recebe tinta** (nem fundo amarelo).
+4. SEM OFERTA remove a palavra e redistribui o espaço (nome e preço crescem). Oferta pode ser individual por cartaz.
+5. Nome sempre em MAIÚSCULAS; máscara de preço estilo caixa (499 → 4,99).
+6. Nenhum texto pode sair da área do cartaz ou sobrepor outro (há teste automatizado cobrindo todos os formatos).
+7. Geração 100% local: sem IA, sem API paga, funcionando offline depois do primeiro acesso.
+8. Lógica de cartaz fica no `@dodo/cartazes-core` (sem React/DOM), para poder ser exposta por API no futuro.
+
+## Comandos
+
+```bash
+pnpm install                    # instalar tudo (Node ≥ 20, pnpm 10)
+pnpm dev:cartazes               # desenvolvimento em http://localhost:5173
+pnpm build:cartazes             # build de produção em apps/dodo-cartazes/dist
+pnpm preview:cartazes           # servir o build em http://localhost:4173
+pnpm test                       # testes unitários de todos os pacotes (Vitest)
+pnpm typecheck                  # checagem de tipos
+pnpm --filter @dodo/cartazes test:e2e   # teste ponta a ponta (precisa do preview rodando)
+pnpm --filter @dodo/cartazes icons      # regerar ícones PWA a partir de public/favicon.svg
+```
+
+Sempre rode `pnpm test`, `pnpm typecheck` e o e2e antes de entregar mudanças no Dodó Cartazes.
+
+## Próximas etapas previstas (aguardando requisitos do usuário)
+
+- Ajustar o modelo visual com as imagens de referência dos cartazes do supermercado.
+- Integração com a impressora A4 do servidor local Windows (`services/print-service`).
+- Banco de dados compartilhado entre os apps (nova implementação de `Repository`).
+- Autenticação/cadastro de funcionários (não existe hoje, de propósito).
+- Dodó Express e Dodó Gestão (incluindo o assistente Claude usando `commands.ts`).

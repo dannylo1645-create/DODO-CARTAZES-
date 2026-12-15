@@ -1,0 +1,202 @@
+/**
+ * Teste ponta a ponta do Dodó Cartazes (Playwright + Chromium).
+ * Uso:  pnpm --filter @dodo/cartazes build && pnpm --filter @dodo/cartazes preview
+ *       (em outro terminal)  pnpm --filter @dodo/cartazes test:e2e
+ * Variáveis: BASE_URL (padrão http://localhost:4173/), SHOTS=pasta para salvar capturas.
+ */
+import { mkdirSync, readFileSync } from 'node:fs';
+import { chromium } from 'playwright';
+
+const BASE = process.env.BASE_URL ?? 'http://localhost:4173/';
+const SHOTS = process.env.SHOTS;
+if (SHOTS) mkdirSync(SHOTS, { recursive: true });
+let failures = 0;
+const ok = (cond, msg) => {
+  console.log(`${cond ? '✓' : '✗'} ${msg}`);
+  if (!cond) failures++;
+};
+const shot = async (page, name) => SHOTS && page.screenshot({ path: `${SHOTS}/${name}.png` });
+
+const browser = await chromium.launch();
+const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
+const page = await ctx.newPage();
+const errors = [];
+page.on('pageerror', (e) => errors.push(e.message));
+await page.goto(BASE);
+await page.waitForSelector('[data-testid=sheet-preview] svg');
+
+const printTexts = async () => page.$$eval('[data-testid=sheet-preview] svg text', (ts) => ts.map((t) => t.textContent));
+const yellowRects = async () =>
+  page.$$eval('[data-testid=sheet-preview] svg rect', (rs) => rs.filter((r) => r.getAttribute('fill') === '#FFE100').length);
+
+// 1) Cartaz simples, máscara de preço e maiúsculas
+await page.fill('[data-testid=input-name]', 'tomate');
+await page.fill('[data-testid=input-price]', '499');
+ok((await page.inputValue('[data-testid=input-price]')) === '4,99', 'máscara: 499 → 4,99');
+await page.fill('[data-testid=input-price]', '1299');
+ok((await page.inputValue('[data-testid=input-price]')) === '12,99', 'máscara: 1299 → 12,99');
+await page.fill('[data-testid=input-price]', '2590');
+ok((await page.inputValue('[data-testid=input-price]')) === '25,90', 'máscara: 2590 → 25,90');
+await page.fill('[data-testid=input-price]', '499');
+ok((await page.inputValue('[data-testid=input-name]')) === 'TOMATE', 'nome convertido para maiúsculas');
+let texts = await printTexts();
+ok(texts.includes('OFERTA') && texts.includes('TOMATE') && texts.includes('4') && texts.includes(',99'), 'pré-visualização em tempo real');
+
+// 2) Sem oferta remove a palavra
+await page.click('text=SEM OFERTA');
+ok(!(await printTexts()).includes('OFERTA'), 'SEM OFERTA remove a palavra do cabeçalho');
+await page.click('text=COM OFERTA');
+
+// 3) Papel amarelo muda só a pré-visualização
+await page.click('text=PAPEL AMARELO');
+const paperFill = await page.$eval('[data-testid=sheet-preview] svg rect', (r) => r.getAttribute('fill'));
+ok(paperFill === '#FBE870', 'papel amarelo representado na pré-visualização');
+await shot(page, '01-folha-inteira');
+
+// 4) Unidade OUTRA
+await page.click('.unit-grid >> text=OUTRA');
+await page.fill('[data-testid=input-custom-unit]', 'dúzia');
+ok((await printTexts()).includes('DÚZIA'), 'unidade personalizada');
+await page.click('.unit-grid >> text=KG');
+
+// 5) Todos os formatos
+const formats = ['A4 vertical', 'Metade superior', 'Metade inferior', 'Em cima e embaixo', 'Metade esquerda', 'Metade direita', 'Lado a lado', 'Quatro partes', 'A4 horizontal'];
+for (const f of formats) {
+  await page.click(`.format-btn[title="${f}"]`);
+  const slots = await page.$$('[data-testid^=slot-]');
+  const ratio = await page.$eval('[data-testid=sheet-preview]', (el) => el.getBoundingClientRect().width / el.getBoundingClientRect().height);
+  const expected = ['A4 vertical', 'Metade superior', 'Metade inferior', 'Em cima e embaixo'].includes(f) ? 210 / 297 : 297 / 210;
+  ok(Math.abs(ratio - expected) < 0.01 && slots.length > 0, `formato ${f}: proporção A4 e ${slots.length} espaço(s)`);
+  if (SHOTS) await shot(page, `fmt-${f.replace(/\s/g, '-')}`);
+}
+
+// 6) Quatro partes com produtos diferentes, seleção pela pré-visualização
+await page.click('.format-btn[title="Quatro partes"]');
+await page.click('text=Produtos diferentes');
+const items = [['tomate', '499'], ['cebola', '599'], ['batata', '649'], ['cenoura', '399']];
+for (let i = 0; i < 4; i++) {
+  await page.click(`[data-testid=slot-${i}]`);
+  await page.fill('[data-testid=input-name]', items[i][0]);
+  await page.fill('[data-testid=input-price]', items[i][1]);
+}
+texts = await printTexts();
+ok(['TOMATE', 'CEBOLA', 'BATATA', 'CENOURA'].every((n) => texts.includes(n)), 'quatro produtos diferentes na mesma folha');
+ok((await yellowRects()) === 4, 'quatro quadrantes impressos');
+await shot(page, '02-quatro-partes');
+
+// limpar um quadrante → sem tinta
+await page.click('[data-testid=slot-3]');
+await page.click('[data-testid=act-clear-slot]');
+ok((await yellowRects()) === 3 && !(await printTexts()).includes('CENOURA'), 'limpar quadrante: área vazia sem tinta');
+
+// duplicar o espaço 1 → vai para o espaço vazio (4)
+await page.click('[data-testid=slot-0]');
+await page.click('[data-testid=act-duplicate]');
+texts = await printTexts();
+ok(texts.filter((t) => t === 'TOMATE').length === 2, 'duplicar cartaz');
+
+// trocar posição 2 ↔ 3 clicando na pré-visualização
+await page.click('[data-testid=slot-1]');
+await page.click('[data-testid=act-swap]');
+await page.click('[data-testid=slot-2]');
+await page.click('[data-testid=slot-2]');
+ok((await page.inputValue('[data-testid=input-name]')) === 'CEBOLA', 'trocar posição pela pré-visualização');
+
+// oferta individual
+await page.click('.poster-form >> text=Sem oferta');
+ok((await printTexts()).filter((t) => t === 'OFERTA').length === 3, 'oferta definida individualmente');
+
+// linhas de corte
+const lines = async () => page.$$eval('[data-testid=sheet-preview] svg line', (l) => l.length);
+ok((await lines()) === 2, 'linhas de corte ativas');
+await page.click('text=Linhas de corte');
+ok((await lines()) === 0, 'linhas de corte desativadas');
+await page.click('text=Linhas de corte');
+
+// 7) PDF
+const [download] = await Promise.all([page.waitForEvent('download'), page.click('[data-testid=btn-pdf]')]);
+const pdf = readFileSync(await download.path()).toString('latin1');
+const box = /\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/.exec(pdf);
+const mm = (v) => (Number(v) * 25.4) / 72;
+ok(pdf.startsWith('%PDF') && Math.round(mm(box[1])) === 297 && Math.round(mm(box[2])) === 210, `PDF A4 horizontal (${download.suggestedFilename()})`);
+ok((pdf.match(/\/Type \/Page\b/g) || []).length === 1, 'PDF com uma única página');
+
+// 8) Impressão: documento isolado só com o cartaz
+await page.evaluate(() => {
+  window.__printed = null;
+  const orig = HTMLIFrameElement.prototype;
+  const desc = Object.getOwnPropertyDescriptor(orig, 'contentWindow');
+  Object.defineProperty(orig, 'contentWindow', {
+    configurable: true,
+    get() {
+      const w = desc.get.call(this);
+      if (w) w.print = () => { window.__printed = this.contentDocument.documentElement.outerHTML; };
+      return w;
+    },
+  });
+});
+await page.click('[data-testid=btn-print]');
+await page.waitForFunction(() => window.__printed, null, { timeout: 5000 });
+const printed = await page.evaluate(() => window.__printed);
+ok(/@page\s*\{\s*size:\s*A4 landscape;\s*margin:\s*0/.test(printed), 'impressão: @page A4 horizontal sem margens do navegador');
+ok(!printed.includes('#FBE870') && !printed.includes('IMPRIMIR') && printed.includes('BATATA'), 'impressão: só a camada impressa (sem cor do papel e sem interface)');
+
+// 9) Salvar e histórico
+await page.click('[data-testid=btn-save]');
+await page.waitForSelector('text=Salvo no histórico');
+await page.click('text=A4 vertical');
+await page.click('[data-testid=btn-clear]');
+await page.fill('[data-testid=input-name]', 'maçã gala');
+await page.fill('[data-testid=input-price]', '899');
+await page.click('[data-testid=btn-save]');
+await page.click('role=tab[name="Histórico"]');
+await page.waitForSelector('[data-testid=history-card]');
+ok((await page.$$('[data-testid=history-card]')).length === 2, 'histórico com 2 folhas');
+await page.fill('[data-testid=history-search]', 'maca');
+ok((await page.$$('[data-testid=history-card]')).length === 1, 'pesquisa sem acento ("maca" encontra MAÇÃ)');
+await page.click('[data-testid=history-edit-price]');
+await page.fill('[data-testid=history-price]', '799');
+await page.click('[data-testid=history-save-price]');
+await page.waitForSelector('text=Preço atualizado');
+ok((await page.textContent('[data-testid=history-card]')).includes('MAÇÃ'), 'editar preço no histórico');
+const hTexts = await page.$$eval('[data-testid=history-card] svg text', (ts) => ts.map((t) => t.textContent));
+ok(hTexts.includes('7') && hTexts.includes(',99'), 'preço atualizado no cartaz salvo');
+await page.click('[data-testid=history-duplicate]');
+await page.waitForSelector('text=Cópia criada');
+ok((await page.$$('[data-testid=history-card]')).length === 2, 'duplicar no histórico');
+const [dl2] = await Promise.all([page.waitForEvent('download'), page.click('[data-testid=history-pdf] >> nth=0')]);
+ok(dl2.suggestedFilename().includes('maca'), 'baixar PDF novamente pelo histórico');
+await page.click('[data-testid=history-delete] >> nth=0');
+await page.click('[data-testid=history-confirm-delete]');
+await page.waitForTimeout(200);
+ok((await page.$$('[data-testid=history-card]')).length === 1, 'excluir do histórico');
+await page.fill('[data-testid=history-search]', '');
+await shot(page, '03-historico');
+await page.click('[data-testid=history-open] >> nth=0');
+await page.waitForSelector('.editor');
+ok((await page.inputValue('[data-testid=input-name]')).length > 0, 'abrir do histórico para alterar o modelo');
+
+// 10) Persistência após recarregar (rascunho)
+await page.reload();
+await page.waitForSelector('[data-testid=sheet-preview] svg');
+ok((await page.inputValue('[data-testid=input-name]')).length > 0, 'rascunho mantido após recarregar');
+
+// 11) Telas de celular e tablet
+for (const [name, vp] of [['celular', { width: 390, height: 844 }], ['tablet', { width: 820, height: 1180 }]]) {
+  const m = await browser.newPage({ viewport: vp, isMobile: name === 'celular', hasTouch: true });
+  await m.goto(BASE);
+  await m.waitForSelector('[data-testid=sheet-preview] svg');
+  await m.fill('[data-testid=input-name]', 'cebola roxa');
+  await m.fill('[data-testid=input-price]', '599');
+  const overflow = await m.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+  ok(!overflow, `${name}: sem rolagem horizontal`);
+  const pv = await m.$eval('[data-testid=sheet-preview]', (el) => el.getBoundingClientRect().width);
+  ok(pv > 150, `${name}: pré-visualização visível (${Math.round(pv)}px)`);
+  if (SHOTS) await m.screenshot({ path: `${SHOTS}/04-${name}.png` });
+  await m.close();
+}
+
+ok(errors.length === 0, `sem erros de JavaScript ${errors.join(' | ')}`);
+await browser.close();
+console.log(failures ? `\n${failures} falha(s)` : '\nTodos os testes passaram');
+process.exit(failures ? 1 : 0);

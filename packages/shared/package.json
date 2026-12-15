@@ -1,0 +1,11 @@
+{
+  "name": "@dodo/shared",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Utilitários e serviços compartilhados (dinheiro, ids, armazenamento)",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": { "typecheck": "tsc -p tsconfig.json", "test": "vitest run" },
+  "dependencies": { "@dodo/types": "workspace:*" },
+  "devDependencies": { "typescript": "^5.9.0", "vitest": "^5.1.0", "fake-indexeddb": "^6.0.0" }
+}

@@ -1,0 +1,18 @@
+{
+  "name": "@dodo/cartazes-core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Motor do Dodó Cartazes: formatos, layout, SVG, PDF e comandos — independente da interface",
+  "exports": {
+    ".": "./src/index.ts",
+    "./fonts/*": "./fonts/*"
+  },
+  "scripts": { "typecheck": "tsc -p tsconfig.json", "test": "vitest run" },
+  "dependencies": {
+    "@dodo/shared": "workspace:*",
+    "@dodo/types": "workspace:*",
+    "jspdf": "^4.2.1"
+  },
+  "devDependencies": { "typescript": "^5.9.0", "vitest": "^5.1.0", "@types/node": "^22.0.0" }
+}
