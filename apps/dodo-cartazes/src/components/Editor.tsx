@@ -255,6 +255,7 @@ export function Editor(props: {
         <div className="preview-stage">
           {previewEl}
         </div>
+        {!free && <p className="preview-tip">👆 Toque no <b>título</b>, no <b>nome</b> ou no <b>preço</b> do cartaz para aumentar ou diminuir.</p>}
       </section>
 
       <section className="panel controls-layout" aria-label="Quantidade e formato">
