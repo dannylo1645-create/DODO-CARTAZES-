@@ -69,6 +69,7 @@ export function SmartInput(props: {
         <textarea
           ref={ref as RefObject<HTMLTextAreaElement>}
           rows={Math.max(1, props.value.split('\n').length)}
+          wrap="off"
           onKeyDown={(e) => {
             // Enter quebra a linha; sem passar do máximo de linhas.
             if (e.key === 'Enter' && props.value.split('\n').length >= (props.maxLines ?? 3)) e.preventDefault();

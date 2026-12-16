@@ -46,6 +46,13 @@ export function Editor(props: {
   const toast = useToast();
   const nameRef = useRef<HTMLInputElement | HTMLTextAreaElement>(null);
   const [activePart, setActivePart] = useState<PosterPart | null>(null);
+  const [zoom, setZoom] = useState(false);
+  useEffect(() => {
+    if (!zoom) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setZoom(false);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [zoom]);
   const printer = useMemo(() => createPrintService(engine), [engine]);
   const [busy, setBusy] = useState(false);
 
@@ -165,6 +172,28 @@ export function Editor(props: {
     </>
   );
 
+  const previewEl = (
+  <Preview
+    engine={engine}
+    sheet={sheet}
+    interactive
+    selected={multi ? selected : undefined}
+    swapFrom={swapFrom}
+    onSelect={(i) => {
+      setActivePart(null);
+      dispatch({ type: 'select', index: i });
+    }}
+    activeSlot={selected}
+    activePart={free ? null : activePart}
+    onPickPart={free ? undefined : (i, part) => {
+      if (swapFrom != null) return;
+      if (i !== selected) dispatch({ type: 'select', index: i });
+      setActivePart(part);
+    }}
+    partTools={free ? undefined : partTools}
+  />
+  );
+
   const [customTitle, setCustomTitle] = useState(sheet.headlineCustom ?? '');
   useEffect(() => setCustomTitle(sheet.headlineCustom ?? ''), [sheet.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -219,46 +248,16 @@ export function Editor(props: {
             A4 {fmt.orientation === 'landscape' ? 'horizontal' : 'vertical'}{fmt.group !== 'full' && ` · ${fmt.label}`}
             {swapFrom != null && <b className="swap-tip"> · Toque no espaço de destino</b>}
           </span>
-          <div className="cut-control">
-            <span>Linhas de corte:</span>
-            <Segmented<'none' | 'middle' | 'all'>
-              label="Linhas de corte"
-              size="sm"
-              className="cut-switch"
-              value={!sheet.cutLines ? 'none' : (sheet.cutMode ?? 'all')}
-              onChange={(mode) => dispatch({ type: 'cutLines', mode })}
-              options={[
-                { value: 'none', label: 'Sem' },
-                { value: 'middle', label: 'Só do meio' },
-                { value: 'all', label: 'Em toda a volta' },
-              ]}
-            />
-          </div>
+          <button type="button" className="zoom-btn" data-testid="btn-zoom" onClick={() => setZoom(true)}>
+            🔍 Ampliar para conferir
+          </button>
         </div>
         <div className="preview-stage">
-          <Preview
-            engine={engine}
-            sheet={sheet}
-            interactive
-            selected={multi ? selected : undefined}
-            swapFrom={swapFrom}
-            onSelect={(i) => {
-              setActivePart(null);
-              dispatch({ type: 'select', index: i });
-            }}
-            activeSlot={selected}
-            activePart={free ? null : activePart}
-            onPickPart={free ? undefined : (i, part) => {
-              if (swapFrom != null) return;
-              if (i !== selected) dispatch({ type: 'select', index: i });
-              setActivePart(part);
-            }}
-            partTools={free ? undefined : partTools}
-          />
+          {previewEl}
         </div>
       </section>
 
-      <section className="panel controls" aria-label="Formato e produto">
+      <section className="panel controls-layout" aria-label="Quantidade e formato">
         <h2>Quantos produtos nesta folha?</h2>
         <Segmented<'1' | '2' | '4'>
           label="Quantos produtos nesta folha"
@@ -273,8 +272,8 @@ export function Editor(props: {
           ]}
         />
 
-        <h2>Formato</h2>
-        <FormatPicker value={sheet.format} onChange={(format) => dispatch({ type: 'format', format })} />
+        <h2>Como fica na folha</h2>
+        <FormatPicker count={sheet.slots.length} value={sheet.format} onChange={(format) => dispatch({ type: 'format', format })} />
         {fmt.group === 'half' && !multi && (
           <p className="hint">
             Este formato usa só metade da folha, com 1 produto. Para 2 produtos diferentes, escolha
@@ -282,6 +281,24 @@ export function Editor(props: {
           </p>
         )}
 
+        <div className="cut-control">
+          <h2>Linhas de corte</h2>
+          <Segmented<'none' | 'middle' | 'all'>
+            label="Linhas de corte"
+            size="sm"
+            className="cut-switch"
+            value={!sheet.cutLines ? 'none' : (sheet.cutMode ?? 'all')}
+            onChange={(mode) => dispatch({ type: 'cutLines', mode })}
+            options={[
+              { value: 'none', label: 'Sem' },
+              { value: 'middle', label: 'Só do meio' },
+              { value: 'all', label: 'Em toda a volta' },
+            ]}
+          />
+        </div>
+      </section>
+
+      <section className="panel controls" aria-label="Produto">
         {multi && !sameForAll ? (
           <div className="product-tabs" role="tablist" aria-label="Produtos da folha">
             {sheet.slots.map((p, i) => (
@@ -300,7 +317,7 @@ export function Editor(props: {
             ))}
           </div>
         ) : (
-          <h2>{free ? 'Cartaz livre' : 'Produto'}</h2>
+          <h2 className="col-title">{free ? 'Cartaz livre' : 'Produto'}</h2>
         )}
         {free ? (
           <FreePosterForm poster={sheet.slots[selected]} onChange={(patch) => dispatch({ type: 'edit', patch })} />
@@ -330,6 +347,17 @@ export function Editor(props: {
           </div>
         )}
       </section>
+
+      {zoom && (
+        <div className="zoom-overlay" role="dialog" aria-label="Cartaz ampliado" data-testid="zoom">
+          <div className="zoom-bar">
+            <span>Confira o cartaz. Você pode tocar no título, nome ou preço para aumentar ou diminuir.</span>
+            <button type="button" className="btn outline" data-testid="zoom-close" onClick={() => setZoom(false)}>✕ FECHAR</button>
+            <button type="button" className="btn primary" onClick={() => { setZoom(false); onPrint(); }} disabled={busy}>IMPRIMIR</button>
+          </div>
+          <div className="zoom-stage preview-stage">{previewEl}</div>
+        </div>
+      )}
 
       <footer className="action-bar">
         <button type="button" className="btn new" onClick={onNew} data-testid="btn-new">NOVO</button>

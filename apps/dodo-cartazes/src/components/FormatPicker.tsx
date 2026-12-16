@@ -32,10 +32,13 @@ export function FormatIcon({ id, active }: { id: FormatId; active?: boolean }) {
   );
 }
 
-export function FormatPicker({ value, onChange }: { value: FormatId; onChange: (f: FormatId) => void }) {
+export function FormatPicker({ value, onChange, count }: { value: FormatId; onChange: (f: FormatId) => void; count?: number }) {
+  // Com a quantidade escolhida, mostra só os formatos que servem para ela.
+  const groups = FORMAT_GROUPS.map((g) => ({ ...g, formats: g.formats.filter((id) => count == null || FORMATS[id].slots.length === count) }))
+    .filter((g) => g.formats.length > 0);
   return (
-    <div className="formats">
-      {FORMAT_GROUPS.map((g) => (
+    <div className={`formats ${groups.length === 1 ? 'single' : ''}`}>
+      {groups.map((g) => (
         <div key={g.group} className="format-group">
           <div className="format-group-label">{g.label}</div>
           <div className="format-grid">

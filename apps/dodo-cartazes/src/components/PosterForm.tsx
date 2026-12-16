@@ -23,7 +23,7 @@ export function PosterForm(props: {
 
   return (
     <div className="poster-form">
-      <div className="field">
+      <div className="field f-name">
         <span className="label-row">
           Nome do produto
           {props.onBreakName && (
@@ -46,7 +46,7 @@ export function PosterForm(props: {
         />
       </div>
 
-      <label className="field">
+      <label className="field f-price">
         <span>Preço</span>
         <div className="price-input">
           <em>R$</em>
@@ -71,7 +71,7 @@ export function PosterForm(props: {
         )}
       </div>
 
-      <div className={`field ${p.unit == null ? 'needs-choice' : ''}`}>
+      <div className={`field f-unit ${p.unit == null ? 'needs-choice' : ''}`}>
         <span>
           Unidade {p.unit == null && <b className="needs-tag">escolha uma</b>}
         </span>
@@ -102,7 +102,7 @@ export function PosterForm(props: {
         )}
       </div>
 
-      <div className="field">
+      <div className="field f-comp">
         <span>
           Informação complementar <small>(opcional)</small>
         </span>
@@ -116,7 +116,7 @@ export function PosterForm(props: {
         />
       </div>
 
-      <div className="field">
+      <div className="field f-title">
         <span>Título deste produto</span>
         <Segmented<OfferMode>
           label="Título deste produto"

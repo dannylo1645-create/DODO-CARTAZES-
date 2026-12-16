@@ -73,6 +73,19 @@ const bigger = await sizeOf();
 ok(bigger > big && (await page.textContent('[data-testid=part-pct]')) === '120%', `+ aumenta o preço (${big.toFixed(0)} → ${bigger.toFixed(0)})`);
 await page.click('[data-testid=part-reset]');
 ok(Math.abs((await sizeOf()) - big) < 0.01, 'voltar ao padrão');
+await page.click('[data-testid=part-tools] [aria-label=Fechar]');
+// ampliar a prévia para conferir
+await page.click('[data-testid=btn-zoom]');
+await page.waitForSelector('[data-testid=zoom] [data-testid=sheet-preview] svg');
+const zw = await page.$eval('[data-testid=zoom] [data-testid=sheet-preview]', (el) => el.getBoundingClientRect().width);
+ok(zw > 800, `prévia ampliada (${Math.round(zw)}px)`);
+await page.click('[data-testid=zoom] [data-testid=part-0-price]');
+await page.click('[data-testid=zoom] [data-testid=part-plus]');
+ok((await page.textContent('[data-testid=zoom] [data-testid=part-pct]')) === '110%', '+ e − funcionam na prévia ampliada');
+await shot(page, '08-ampliar');
+await page.click('[data-testid=zoom] [data-testid=part-reset]');
+await page.keyboard.press('Escape');
+ok(!(await page.$('[data-testid=zoom]')), 'fechar a prévia ampliada (Esc)');
 const nameSize = async () => page.$$eval('[data-testid=sheet-preview] svg text', (ts) => Number(ts.find((t) => t.textContent === 'TOMATE').getAttribute('font-size')));
 const n0 = await nameSize();
 await page.click('[data-testid=part-0-name]');
@@ -121,7 +134,9 @@ await page.click('.unit-grid >> text=KG');
 
 // 5) Todos os formatos
 const formats = ['A4 vertical', 'Metade superior', 'Metade inferior', 'Em cima e embaixo', 'Metade esquerda', 'Metade direita', 'Lado a lado', '4 partes horizontal', '4 partes vertical', 'A4 horizontal'];
+const countOf = { 'Em cima e embaixo': '2', 'Lado a lado': '2', '4 partes horizontal': '4', '4 partes vertical': '4' };
 for (const f of formats) {
+  await page.click(`.count-switch [role=radio]:text-is("${countOf[f] ?? '1'} produto${(countOf[f] ?? '1') === '1' ? '' : 's'}")`);
   await page.click(`.format-btn[title="${f}"]`);
   const slots = await page.$$('[data-testid^=slot-]');
   const ratio = await page.$eval('[data-testid=sheet-preview]', (el) => el.getBoundingClientRect().width / el.getBoundingClientRect().height);
@@ -131,6 +146,8 @@ for (const f of formats) {
 }
 
 // 6) Quatro partes com produtos diferentes, seleção pela pré-visualização
+await page.click('.count-switch [role=radio]:text-is("4 produtos")');
+ok((await page.$$('.format-btn')).length === 2, '4 produtos: mostra só os 2 formatos de 4 partes');
 await page.click('.format-btn[title="4 partes horizontal"]');
 ok((await page.$$('[data-testid^=tab-]')).length === 4, 'abas PRODUTO 1 a 4');
 await page.click('.count-switch [role=radio]:text-is("2 produtos")');
@@ -204,6 +221,7 @@ await tab.close();
 // 9) Salvar e histórico
 await page.click('[data-testid=btn-save]');
 await page.waitForSelector('text=Guardado em Salvos');
+await page.click('.count-switch [role=radio]:text-is("1 produto")');
 await page.click('text=A4 vertical');
 await page.click('[data-testid=btn-new]');
 ok(!(await printTexts()).includes('BATATA'), 'NOVO começa um cartaz em branco');

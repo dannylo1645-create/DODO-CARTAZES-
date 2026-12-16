@@ -31,28 +31,59 @@
 .fatal { color: var(--dodo-red); }
 .tab-panel[hidden] { display: none; }
 
-/* ---------- Editor: desktop em duas áreas ---------- */
+/* ---------- Editor: computador em 3 colunas (folha | produto | prévia) ---------- */
 .editor {
   display: grid;
-  grid-template-columns: minmax(360px, 440px) 1fr;
-  grid-template-rows: auto 1fr auto;
-  grid-template-areas: 'top preview' 'controls preview' 'actions actions';
+  grid-template-columns: minmax(320px, 380px) minmax(380px, 1.6fr) minmax(280px, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: 'top controls preview' 'layout controls preview' 'actions actions actions';
   height: calc(100vh - var(--topbar-h));
   height: calc(100dvh - var(--topbar-h));
 }
 .controls-top { grid-area: top; }
+.controls-layout { grid-area: layout; overflow-y: auto; }
 .controls { grid-area: controls; overflow-y: auto; }
 .preview-area { grid-area: preview; }
 .action-bar { grid-area: actions; }
+.controls-layout .cut-control { display: block; }
+.controls-layout .formats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.controls-layout .format-group, .controls-layout .format-grid { display: contents; }
+.controls-layout .format-group-label { display: none; }
+.format-btn { min-height: 74px !important; }
+.zoom-btn {
+  border: 2px solid var(--dodo-blue-800); background: #fff; color: var(--dodo-blue-900); font-weight: 800;
+  border-radius: 8px; padding: 7px 14px; font-size: 14px; cursor: pointer; white-space: nowrap;
+}
+.zoom-btn:hover { background: var(--dodo-blue-50); }
+.zoom-overlay {
+  position: fixed; inset: 0; z-index: 40; background: rgba(8, 25, 52, .82);
+  display: flex; flex-direction: column;
+}
+.zoom-bar {
+  display: flex; align-items: center; gap: 10px; padding: 10px 16px; background: #fff;
+  font-weight: 600; color: var(--dodo-blue-900);
+}
+.zoom-bar span { flex: 1; font-size: 14px; }
+.zoom-bar .btn { min-height: 44px; padding: 8px 18px; }
+.zoom-stage { flex: 1; min-height: 0; padding: 18px !important; height: auto !important; }
 
+/* Telas de computador: letras e botões maiores para facilitar. */
+@media (min-width: 1000px) {
+  .field > span, .label-row { font-size: 15px; }
+  .controls h2, .controls-layout h2 { font-size: 13px; color: var(--dodo-blue-900); }
+  .unit-grid button { font-size: 14px; min-height: 42px; }
+  .segmented button { font-size: 14px; }
+  .col-title { font-size: 15px !important; }
+}
 .panel { background: #fff; padding: 14px 18px; border-right: 1px solid var(--dodo-gray-200); }
 .controls-top { display: flex; flex-direction: column; gap: 10px; border-bottom: 1px solid var(--dodo-gray-200); }
-.controls { padding-bottom: 28px; }
-.controls h2 {
+.controls, .controls-layout { padding-bottom: 20px; }
+.controls-layout { border-top: 0; }
+.controls h2, .controls-layout h2 {
   font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--dodo-gray-500);
   margin: 18px 0 8px; font-weight: 700;
 }
-.controls h2:first-child { margin-top: 4px; }
+.controls h2:first-child, .controls-layout h2:first-child { margin-top: 4px; }
 
 /* ---------- Botões de seleção ---------- */
 .segmented { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
@@ -271,7 +302,8 @@
     display: flex; flex-direction: column; height: auto;
   }
   .panel { border-right: 0; }
-  .controls { overflow: visible; }
+  .controls, .controls-layout { overflow: visible; }
+  .controls-layout { border-top: 1px solid var(--dodo-gray-200); }
   .preview-area { position: sticky; top: var(--topbar-h); z-index: 5; box-shadow: 0 4px 10px rgba(8,37,77,.08); }
   .preview-stage { height: min(42vh, 360px); flex: none; padding: 4px 12px 12px; }
   .preview-toolbar { padding: 6px 12px; }
@@ -369,3 +401,19 @@
   background: var(--dodo-blue-50); color: var(--dodo-blue-900); font-size: 13px; line-height: 1.35;
 }
 .size-hint span { flex: 1 1 200px; }
+
+/* Formulário do produto em 2 colunas quando há espaço (tudo visível sem rolar). */
+.controls { container-type: inline-size; }
+@container (min-width: 460px) {
+  .poster-form { display: grid; align-items: start; grid-template-columns: 1fr 1fr; column-gap: 18px; align-items: start; }
+  .poster-form { grid-template-areas: 'name name' 'price comp' 'hint hint' 'unit title'; row-gap: 12px; }
+  .poster-form > .f-name { grid-area: name; }
+  .poster-form > .f-price { grid-area: price; }
+  .poster-form > .f-comp { grid-area: comp; }
+  .poster-form > .size-hint { grid-area: hint; }
+  .poster-form > .f-unit { grid-area: unit; }
+  .poster-form > .f-title { grid-area: title; }
+  .poster-form .headline-grid { grid-template-columns: repeat(2, 1fr); }
+}
+
+.poster-form > * { min-width: 0; }
