@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FormatId, Poster, UnitCode } from '@dodo/types';
-import { FORMATS, applyHeadlineToAll, buildSheet, emptyFreePoster, clearSlot, createMeasurer, createPosterEngine, createSheet, duplicateSlot, layoutSheet, matchesSearch, repeatInAll, setFormat, swapSlots, toSavedSheet, updatePoster } from './index';
+import { FORMATS, normalizeName, breakNameAt, joinNameLines, applyHeadlineToAll, resetScale, scalePart, buildSheet, emptyFreePoster, clearSlot, createMeasurer, createPosterEngine, createSheet, duplicateSlot, layoutSheet, matchesSearch, repeatInAll, setFormat, swapSlots, toSavedSheet, updatePoster } from './index';
 import type { DrawOp } from './layout';
 import { loadFontsFromDisk } from './test-helpers';
 
@@ -106,6 +106,55 @@ describe('diagramação', () => {
         .ops.find((o): o is TextOp => o.kind === 'text' && o.text === '4')!.size;
     expect(size('large')).toBeGreaterThan(size('normal'));
     expect(size('huge')).toBeGreaterThan(size('large'));
+  });
+  it('+ e − por parte (nome, título, preço) sem sair do cartaz', () => {
+    const base = createSheet({ format: 'quarters', slots: [{ name: 'TOMATE', price: 499, unit: 'KG', complement: 'LEVE 3' }] });
+    const size = (s: typeof base, txt: string) => layoutSheet(s, measurer).ops.find((o): o is TextOp => o.kind === 'text' && o.text === txt)!.size;
+    const parts = layoutSheet(base, measurer).slots[0].parts.map((p) => p.part).sort();
+    expect(parts).toEqual(['complement', 'headline', 'name', 'price']);
+    let s = scalePart(scalePart(base, 0, 'name', 0.1), 0, 'name', 0.1);
+    expect(s.slots[0]!.scale?.name).toBe(1.2);
+    expect(size(s, 'TOMATE')).toBeGreaterThan(size(base, 'TOMATE'));
+    s = scalePart(base, 0, 'headline', -0.3);
+    expect(size(s, 'OFERTA')).toBeLessThan(size(base, 'OFERTA'));
+    s = scalePart(base, 0, 'price', 0.5);
+    expect(size(s, '4')).toBeGreaterThan(size(base, '4'));
+    s = scalePart(base, 0, 'price', -0.3);
+    expect(size(s, '4')).toBeLessThan(size(base, '4'));
+    expect(resetScale(s, 0).slots[0]!.scale).toBeUndefined();
+    // extremos continuam dentro do cartaz
+    for (const part of ['headline', 'name', 'price', 'complement'] as const)
+      for (const d of [1, -1]) {
+        const l = layoutSheet(scalePart(base, 0, part, d), measurer);
+        const a = l.slots[0].area;
+        for (const b of l.slots[0].parts) {
+          expect(b.x).toBeGreaterThanOrEqual(a.x - 0.01);
+          expect(b.y).toBeGreaterThanOrEqual(a.y - 0.01);
+          expect(b.x + b.w).toBeLessThanOrEqual(a.x + a.w + 0.01);
+          expect(b.y + b.h).toBeLessThanOrEqual(a.y + a.h + 0.01);
+        }
+      }
+  });
+  it('quebra de linha manual no nome', () => {
+    const s = createSheet({ format: 'quarters', slots: [{ name: 'biscoito  amanteigado\ncoração', price: 499, unit: 'PCT' }] });
+    expect(s.slots[0]!.name).toBe('BISCOITO AMANTEIGADO\nCORAÇÃO');
+    const texts = layoutSheet(s, measurer).ops.filter((o): o is TextOp => o.kind === 'text' && o.part === 'name').map((o) => o.text);
+    expect(texts).toEqual(['BISCOITO AMANTEIGADO', 'CORAÇÃO']);
+    expect(toSavedSheet(s).searchText).toBe('BISCOITO AMANTEIGADO CORAÇÃO');
+    expect(normalizeName('A\nB\nC\nD')).toBe('A\nB\nC D');
+    const l = layoutSheet(createSheet({ format: 'quarters', slots: [{ name: 'A\nB\nC', price: 1 }] }), measurer);
+    const a = l.slots[0].area;
+    for (const b of l.slots[0].parts) expect(b.y + b.h).toBeLessThanOrEqual(a.y + a.h + 0.01);
+  });
+  it('botão de quebra de linha no cursor', () => {
+    const n = 'BISCOITO AMANTEIGADO CORAÇÃO';
+    expect(breakNameAt(n, 20).name).toBe('BISCOITO AMANTEIGADO\nCORAÇÃO'); // cursor logo após AMANTEIGADO
+    expect(breakNameAt(n, 21).name).toBe('BISCOITO AMANTEIGADO\nCORAÇÃO');
+    expect(breakNameAt(n, 14).name).toBe('BISCOITO AMANTEIGADO\nCORAÇÃO'); // meio da palavra
+    expect(breakNameAt(n, null).name).toBe('BISCOITO AMANTEIGADO\nCORAÇÃO'); // sem cursor: última palavra
+    expect(breakNameAt(n, 9)).toEqual({ name: 'BISCOITO\nAMANTEIGADO CORAÇÃO', cursor: 9 });
+    expect(breakNameAt('TOMATE', 3).name).toBe('TOMATE');
+    expect(joinNameLines('BISCOITO\nAMANTEIGADO CORAÇÃO')).toBe(n);
   });
   it('nomes longos quebram em duas linhas', () => {
     const l = layoutSheet(createSheet({ format: 'full-portrait', slots: [{ name: 'QUEIJO MUÇARELA FATIADO', price: 3990 }] }), measurer);

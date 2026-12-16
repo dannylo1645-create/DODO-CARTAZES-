@@ -19,11 +19,14 @@ export function SmartInput(props: {
   style?: CSSProperties;
   maxLength?: number;
   testId?: string;
-  inputRef?: RefObject<HTMLInputElement | null>;
+  inputRef?: RefObject<HTMLInputElement | HTMLTextAreaElement | null>;
   /** Texto sempre em maiúsculas. */
   upper?: boolean;
+  /** Permite várias linhas (Enter quebra a linha), até maxLines. */
+  multiline?: boolean;
+  maxLines?: number;
 }) {
-  const localRef = useRef<HTMLInputElement>(null);
+  const localRef = useRef<HTMLInputElement | HTMLTextAreaElement>(null);
   const ref = props.inputRef ?? localRef;
   const [focused, setFocused] = useState(false);
   const fix = (v: string) => (props.upper ? v.toLocaleUpperCase('pt-BR') : v);
@@ -42,27 +45,39 @@ export function SmartInput(props: {
       el?.setSelectionRange(start + txt.length, start + txt.length);
     });
   };
+  const common = {
+    'data-testid': props.testId,
+    className: props.className,
+    style: props.style,
+    value: props.value,
+    placeholder: props.placeholder,
+    maxLength: props.maxLength,
+    lang: 'pt-BR',
+    spellCheck: true,
+    autoComplete: 'off',
+    autoCorrect: 'on',
+    autoCapitalize: props.upper ? 'characters' : 'sentences',
+    onFocus: () => setFocused(true),
+    onBlur: () => setFocused(false),
+    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => props.onChange(fix(e.target.value)),
+  };
   const keep = (e: React.PointerEvent | React.MouseEvent) => e.preventDefault(); // não tira o foco do campo
 
   return (
     <div className="smart-input">
-      <input
-        ref={ref}
-        data-testid={props.testId}
-        className={props.className}
-        style={props.style}
-        value={props.value}
-        placeholder={props.placeholder}
-        maxLength={props.maxLength}
-        lang="pt-BR"
-        spellCheck
-        autoComplete="off"
-        autoCorrect="on"
-        autoCapitalize={props.upper ? 'characters' : 'sentences'}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
-        onChange={(e) => props.onChange(fix(e.target.value))}
-      />
+      {props.multiline ? (
+        <textarea
+          ref={ref as RefObject<HTMLTextAreaElement>}
+          rows={Math.max(1, props.value.split('\n').length)}
+          onKeyDown={(e) => {
+            // Enter quebra a linha; sem passar do máximo de linhas.
+            if (e.key === 'Enter' && props.value.split('\n').length >= (props.maxLines ?? 3)) e.preventDefault();
+          }}
+          {...common}
+        />
+      ) : (
+        <input ref={ref as RefObject<HTMLInputElement>} {...common} />
+      )}
       {suggestions.length > 0 && (
         <div className="suggest" data-testid={props.testId ? `${props.testId}-suggest` : undefined}>
           <span>Quis dizer:</span>

@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import type { Headline, OfferMode, Poster, PriceSize, UnitCode } from '@dodo/types';
+import type { Headline, OfferMode, Poster, UnitCode } from '@dodo/types';
 import { UNIT_CODES, UNIT_LABELS } from '@dodo/types';
 import { centsFromDigits, formatCents } from '@dodo/shared';
 import { emptyPoster } from '@dodo/cartazes-core';
@@ -12,17 +12,30 @@ export function PosterForm(props: {
   poster: Poster | null;
   headlineDefault: Headline;
   onChange: (patch: Partial<Poster>) => void;
-  nameRef?: React.RefObject<HTMLInputElement | null>;
+  nameRef?: React.RefObject<HTMLInputElement | HTMLTextAreaElement | null>;
+  onBreakName?: () => void;
+  onResetSizes?: () => void;
 }) {
   const p = props.poster ?? emptyPoster();
-  const localRef = useRef<HTMLInputElement>(null);
+  const localRef = useRef<HTMLInputElement | HTMLTextAreaElement>(null);
+  const resized = !!p.scale && Object.values(p.scale).some((v) => v !== 1);
   const nameRef = props.nameRef ?? localRef;
 
   return (
     <div className="poster-form">
       <div className="field">
-        <span>Nome do produto</span>
+        <span className="label-row">
+          Nome do produto
+          {props.onBreakName && (
+            <button type="button" className="mini-btn" data-testid="btn-break-name" onMouseDown={(e) => e.preventDefault()} onClick={props.onBreakName}
+              title="Desce a palavra onde está o cursor para a linha de baixo (ou aperte Enter no campo)">
+              ↵ Descer linha
+            </button>
+          )}
+        </span>
         <SmartInput
+          multiline
+          maxLines={3}
           inputRef={nameRef}
           testId="input-name"
           className="input-name"
@@ -48,20 +61,14 @@ export function PosterForm(props: {
         </div>
       </label>
 
-      <div className="field">
-        <span>Tamanho do preço</span>
-        <Segmented<PriceSize>
-          label="Tamanho do preço"
-          size="sm"
-          className="price-size"
-          value={p.priceSize ?? 'large'}
-          onChange={(priceSize) => props.onChange({ priceSize })}
-          options={[
-            { value: 'normal', label: 'Normal' },
-            { value: 'large', label: 'Grande' },
-            { value: 'huge', label: 'Gigante' },
-          ]}
-        />
+      <div className="size-hint" data-testid="size-hint">
+        <span>
+          <b>Aumentar ou diminuir:</b> toque no título, no nome, no preço ou na frase <b>dentro do cartaz</b> e use os botões
+          <b> +</b> e <b>−</b>.
+        </span>
+        {resized && props.onResetSizes && (
+          <button type="button" className="mini-btn" data-testid="btn-reset-sizes" onClick={props.onResetSizes}>Voltar ao padrão</button>
+        )}
       </div>
 
       <div className={`field ${p.unit == null ? 'needs-choice' : ''}`}>

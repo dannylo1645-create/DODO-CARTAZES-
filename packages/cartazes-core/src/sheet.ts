@@ -1,4 +1,4 @@
-import type { CutMode, FormatId, FreeLine, Headline, PaperColor, Poster, SavedSheet, Sheet } from '@dodo/types';
+import type { CutMode, FormatId, FreeLine, Headline, PosterPart, PaperColor, Poster, SavedSheet, Sheet } from '@dodo/types';
 import { HEADLINE_TEXT, UNIT_LABELS } from '@dodo/types';
 import { newId } from '@dodo/shared';
 import { getFormat } from './formats';
@@ -13,8 +13,19 @@ export function emptyPoster(partial: Partial<Poster> = {}): Poster {
 }
 
 /** Nome do produto sempre em maiúsculas, sem espaços duplicados. */
+/** Máximo de linhas do nome do produto (quebra manual). */
+export const MAX_NAME_LINES = 3;
+
 export function normalizeName(name: string): string {
-  return name.toLocaleUpperCase('pt-BR').replace(/\s+/g, ' ').replace(/^\s+/, '');
+  // Quebras de linha escolhidas pelo usuário (\n) são mantidas, no máximo 3 linhas.
+  const lines = name.toLocaleUpperCase('pt-BR').replace(/\r/g, '').split('\n').map((l) => l.replace(/[^\S\n]+/g, ' ').replace(/^ /, ''));
+  const kept = lines.length > MAX_NAME_LINES ? [...lines.slice(0, MAX_NAME_LINES - 1), lines.slice(MAX_NAME_LINES - 1).join(' ')] : lines;
+  return kept.join('\n').replace(/^\n+/, '');
+}
+
+/** Nome em uma linha só (para listas, busca e rótulos). */
+export function nameOneLine(name: string): string {
+  return name.replace(/\s+/g, ' ').trim();
 }
 
 export function isPosterEmpty(p: Poster | null | undefined): boolean {
@@ -26,7 +37,7 @@ export function isPosterEmpty(p: Poster | null | undefined): boolean {
 /** Nome para listas e busca (no cartaz livre, as linhas de texto). */
 export function posterLabel(p: Poster): string {
   if (p.kind === 'free') return (p.lines ?? []).map((l) => l.text.trim()).filter(Boolean).join(' ');
-  return p.name.trim();
+  return nameOneLine(p.name);
 }
 
 export const DEFAULT_FREE_LINES: FreeLine[] = [
@@ -245,4 +256,48 @@ function assertIndex(sheet: Sheet, index: number) {
   if (!Number.isInteger(index) || index < 0 || index >= sheet.slots.length) {
     throw new Error(`Espaço ${index + 1} não existe neste formato`);
   }
+}
+
+/** Aumenta/diminui uma parte do cartaz (passo de 10%, entre 50% e 200%). */
+export function scalePart(sheet: Sheet, index: number, part: PosterPart, delta: number): Sheet {
+  const p = sheet.slots[index];
+  if (!p) return sheet;
+  const cur = p.scale?.[part] ?? 1;
+  const next = Math.round(Math.min(2, Math.max(0.5, cur + delta)) * 10) / 10;
+  return updatePoster(sheet, index, { scale: { ...p.scale, [part]: next } });
+}
+
+/** Volta todas as partes de um cartaz ao tamanho padrão. */
+export function resetScale(sheet: Sheet, index: number): Sheet {
+  const p = sheet.slots[index];
+  if (!p) return sheet;
+  return updatePoster(sheet, index, { scale: undefined, priceSize: undefined });
+}
+
+/**
+ * Quebra o nome do produto em uma nova linha na posição do cursor.
+ * - Cursor encostado num espaço: o espaço vira a quebra.
+ * - Cursor no meio de uma palavra: quebra depois dessa palavra.
+ * - Cursor no início/fim (ou sem cursor): desce a última palavra.
+ * Retorna o novo nome e onde o cursor deve ficar.
+ */
+export function breakNameAt(name: string, pos?: number | null): { name: string; cursor: number } {
+  const len = name.length;
+  let at: number;
+  const p = pos == null ? len : Math.max(0, Math.min(len, pos));
+  if (p === 0 || p >= name.trimEnd().length) {
+    at = name.trimEnd().lastIndexOf(' ');
+  } else if (name[p - 1] === ' ') at = p - 1;
+  else if (name[p] === ' ') at = p;
+  else {
+    at = name.indexOf(' ', p);
+    if (at < 0) at = name.lastIndexOf(' ', p);
+  }
+  if (at <= 0) return { name, cursor: p };
+  return { name: normalizeName(name.slice(0, at) + '\n' + name.slice(at + 1)), cursor: at + 1 };
+}
+
+/** Junta as linhas do nome (desfaz quebras manuais). */
+export function joinNameLines(name: string): string {
+  return normalizeName(name.replace(/\s*\n\s*/g, ' '));
 }

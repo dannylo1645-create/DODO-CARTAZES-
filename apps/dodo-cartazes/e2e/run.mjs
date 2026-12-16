@@ -63,12 +63,40 @@ await headline('OFERTA');
 ok((await page.textContent('.unit-grid')).includes('UND'), 'unidade UND');
 const sizeOf = async () => page.$$eval('[data-testid=sheet-preview] svg text', (ts) => Number(ts.find((t) => t.textContent === '4').getAttribute('font-size')));
 const big = await sizeOf();
-await page.click('.price-size [role=radio]:text-is("Gigante")');
-const huge = await sizeOf();
-await page.click('.price-size [role=radio]:text-is("Normal")');
-const normal = await sizeOf();
-ok(normal < big && big < huge, `tamanho do preço Normal < Grande < Gigante (${normal.toFixed(0)} < ${big.toFixed(0)} < ${huge.toFixed(0)})`);
-await page.click('.price-size [role=radio]:text-is("Grande")');
+// + e − clicando na parte dentro do cartaz
+await page.click('[data-testid=part-0-price]');
+await page.waitForSelector('[data-testid=part-tools]');
+await shot(page, '06-mais-menos');
+await page.click('[data-testid=part-plus]');
+await page.click('[data-testid=part-plus]');
+const bigger = await sizeOf();
+ok(bigger > big && (await page.textContent('[data-testid=part-pct]')) === '120%', `+ aumenta o preço (${big.toFixed(0)} → ${bigger.toFixed(0)})`);
+await page.click('[data-testid=part-reset]');
+ok(Math.abs((await sizeOf()) - big) < 0.01, 'voltar ao padrão');
+const nameSize = async () => page.$$eval('[data-testid=sheet-preview] svg text', (ts) => Number(ts.find((t) => t.textContent === 'TOMATE').getAttribute('font-size')));
+const n0 = await nameSize();
+await page.click('[data-testid=part-0-name]');
+await page.click('[data-testid=part-minus]');
+ok((await nameSize()) < n0, '− diminui o nome');
+await page.click('[data-testid=part-reset]');
+// quebra de linha no nome
+await page.fill('[data-testid=input-name]', 'biscoito amanteigado coração');
+await page.focus('[data-testid=input-name]');
+await page.$eval('[data-testid=input-name]', (el) => el.setSelectionRange(20, 20));
+await page.click('[data-testid=btn-break-name]');
+ok((await page.inputValue('[data-testid=input-name]')) === 'BISCOITO AMANTEIGADO\nCORAÇÃO', 'botão descer linha quebra no cursor');
+let tx = await printTexts();
+ok(tx.includes('BISCOITO AMANTEIGADO') && tx.includes('CORAÇÃO'), 'nome em duas linhas no cartaz');
+await page.click('[data-testid=part-0-name]');
+await shot(page, '07-quebra-linha');
+await page.click('[data-testid=part-join]');
+await page.fill('[data-testid=input-name]', 'biscoito');
+await page.press('[data-testid=input-name]', 'End');
+await page.press('[data-testid=input-name]', 'Enter');
+await page.type('[data-testid=input-name]', 'maria');
+ok((await page.inputValue('[data-testid=input-name]')) === 'BISCOITO\nMARIA', 'Enter no campo quebra a linha');
+await page.click('[data-testid=part-tools] [aria-label=Fechar]');
+await page.fill('[data-testid=input-name]', 'tomate');
 ok((await page.$$('.unit-grid [aria-checked=true]')).length === 0 && !(await printTexts()).includes('KG'), 'unidade não vem escolhida automaticamente');
 await page.fill('[data-testid=input-headline]', 'só hoje');
 ok((await printTexts()).includes('SÓ HOJE'), 'título escrito à mão no topo');
@@ -110,7 +138,7 @@ ok((await page.$$('[data-testid^=tab-]')).length === 2 && (await page.textConten
 await page.click('.count-switch [role=radio]:text-is("4 produtos")');
 const items = [['tomate', '499'], ['cebola', '599'], ['batata', '649'], ['cenoura', '399']];
 for (let i = 0; i < 4; i++) {
-  if (i % 2) await page.click(`[data-testid=slot-${i}]`);
+  if (i % 2) await page.click(`[data-testid=slot-${i}]`, { position: { x: 6, y: 6 } });
   else await page.click(`[data-testid=tab-${i}]`);
   await page.fill('[data-testid=input-name]', items[i][0]);
   await page.fill('[data-testid=input-price]', items[i][1]);
@@ -121,21 +149,21 @@ ok((await yellowRects()) === 4, 'quatro quadrantes impressos');
 await shot(page, '02-quatro-partes');
 
 // limpar um quadrante → sem tinta
-await page.click('[data-testid=slot-3]');
+await page.click('[data-testid=slot-3]', { position: { x: 6, y: 6 } });
 await page.click('[data-testid=act-clear-slot]');
 ok((await yellowRects()) === 3 && !(await printTexts()).includes('CENOURA'), 'limpar quadrante: área vazia sem tinta');
 
 // duplicar o espaço 1 → vai para o espaço vazio (4)
-await page.click('[data-testid=slot-0]');
+await page.click('[data-testid=slot-0]', { position: { x: 6, y: 6 } });
 await page.click('[data-testid=act-duplicate]');
 texts = await printTexts();
 ok(texts.filter((t) => t === 'TOMATE').length === 2, 'duplicar cartaz');
 
 // trocar posição 2 ↔ 3 clicando na pré-visualização
-await page.click('[data-testid=slot-1]');
+await page.click('[data-testid=slot-1]', { position: { x: 6, y: 6 } });
 await page.click('[data-testid=act-swap]');
-await page.click('[data-testid=slot-2]');
-await page.click('[data-testid=slot-2]');
+await page.click('[data-testid=slot-2]', { position: { x: 6, y: 6 } });
+await page.click('[data-testid=slot-2]', { position: { x: 6, y: 6 } });
 ok((await page.inputValue('[data-testid=input-name]')) === 'CEBOLA', 'trocar posição pela pré-visualização');
 
 // oferta individual

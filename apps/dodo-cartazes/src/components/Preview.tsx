@@ -1,6 +1,14 @@
 import { useMemo } from 'react';
+import type { ReactNode } from 'react';
 import type { PosterEngine } from '@dodo/cartazes-core';
-import type { Sheet } from '@dodo/types';
+import type { PosterPart, Sheet } from '@dodo/types';
+
+export const PART_LABEL: Record<PosterPart, string> = {
+  headline: 'Título',
+  name: 'Nome',
+  price: 'Preço',
+  complement: 'Frase de baixo',
+};
 
 /**
  * Pré-visualização da folha A4 completa, em tempo real.
@@ -14,6 +22,12 @@ export function Preview(props: {
   swapFrom?: number | null;
   onSelect?: (i: number) => void;
   interactive?: boolean;
+  /** Parte escolhida para aumentar/diminuir (no espaço activeSlot). */
+  activeSlot?: number;
+  activePart?: PosterPart | null;
+  onPickPart?: (slot: number, part: PosterPart) => void;
+  /** Botões + e − mostrados ao lado da parte escolhida. */
+  partTools?: ReactNode;
 }) {
   const { engine, sheet } = props;
   const layout = useMemo(() => engine.layout(sheet), [engine, sheet]);
@@ -58,6 +72,52 @@ export function Preview(props: {
             </button>
           );
         })}
+      {props.interactive && props.onPickPart && props.swapFrom == null &&
+        layout.slots.flatMap((s) =>
+          s.parts.map((b) => {
+            const active = props.activeSlot === s.index && props.activePart === b.part;
+            const padX = 1.2, padY = 0.8; // mm, área de toque um pouco maior que o texto
+            return (
+              <button
+                key={`${s.index}-${b.part}`}
+                type="button"
+                className={`part-hit ${active ? 'on' : ''}`}
+                style={{
+                  left: pct(b.x - padX, layout.width),
+                  top: pct(b.y - padY, layout.height),
+                  width: pct(b.w + 2 * padX, layout.width),
+                  height: pct(b.h + 2 * padY, layout.height),
+                }}
+                aria-label={`${PART_LABEL[b.part]} do espaço ${s.index + 1}: aumentar ou diminuir`}
+                title={`${PART_LABEL[b.part]}: toque para aumentar ou diminuir`}
+                data-testid={`part-${s.index}-${b.part}`}
+                onClick={() => props.onPickPart!(s.index, b.part)}
+              />
+            );
+          }),
+        )}
+      {props.partTools && props.activePart && (() => {
+        const s = layout.slots[props.activeSlot ?? 0];
+        const b = s?.parts.find((x) => x.part === props.activePart);
+        if (!b) return null;
+        // Coluna estreita encostada na borda direita do cartaz, na altura da parte escolhida.
+        const center = b.y + b.h / 2;
+        const rel = (center - s.area.y) / s.area.h;
+        const align = rel < 0.3 ? 'top' : rel > 0.7 ? 'bottom' : 'middle';
+        const y = align === 'top' ? b.y : align === 'bottom' ? b.y + b.h : center;
+        return (
+          <div
+            className={`part-tools align-${align}`}
+            style={{
+              left: pct(s.area.x + s.area.w, layout.width),
+              top: pct(y, layout.height),
+            }}
+            data-testid="part-tools"
+          >
+            {props.partTools}
+          </div>
+        );
+      })()}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { PosterEngine } from '@dodo/cartazes-core';
-import { FORMATS, isPosterEmpty, posterLabel, sheetHeadline } from '@dodo/cartazes-core';
-import type { FormatId, Headline, PaperColor, Sheet } from '@dodo/types';
+import { FORMATS, SCALE_MAX, SCALE_MIN, breakNameAt, isPosterEmpty, joinNameLines, posterLabel, sheetHeadline } from '@dodo/cartazes-core';
+import type { FormatId, Headline, PaperColor, PosterPart, Sheet } from '@dodo/types';
 import { editorReducer, initialState } from '../state/editor';
 import type { DraftKind } from '../services/draft';
 import { saveDraft } from '../services/draft';
@@ -11,7 +11,7 @@ import { createPrintService } from '../services/print';
 import { FormatPicker } from './FormatPicker';
 import { PosterForm } from './PosterForm';
 import { FreePosterForm } from './FreePosterForm';
-import { Preview } from './Preview';
+import { PART_LABEL, Preview } from './Preview';
 import { Segmented } from './Segmented';
 import { SmartInput } from './SmartInput';
 import { useToast } from './Toast';
@@ -44,7 +44,8 @@ export function Editor(props: {
   const [state, dispatch] = useReducer(editorReducer, null, () => initialState(props.initial, kind));
   const { sheet, selected, sameForAll, swapFrom } = state;
   const toast = useToast();
-  const nameRef = useRef<HTMLInputElement>(null);
+  const nameRef = useRef<HTMLInputElement | HTMLTextAreaElement>(null);
+  const [activePart, setActivePart] = useState<PosterPart | null>(null);
   const printer = useMemo(() => createPrintService(engine), [engine]);
   const [busy, setBusy] = useState(false);
 
@@ -121,6 +122,48 @@ export function Editor(props: {
       });
     }
   };
+
+  /** Quebra o nome onde está o cursor do campo (ou desce a última palavra). */
+  const breakName = () => {
+    const p = sheet.slots[selected];
+    if (!p) return;
+    const el = nameRef.current;
+    const r = breakNameAt(p.name, el ? el.selectionStart : null);
+    if (r.name === p.name) {
+      toast({ text: 'Para descer uma parte do nome, o nome precisa ter mais de uma palavra', kind: 'info' });
+      return;
+    }
+    dispatch({ type: 'edit', patch: { name: r.name } });
+    requestAnimationFrame(() => el?.setSelectionRange(r.cursor, r.cursor));
+  };
+
+  const activePoster = sheet.slots[selected];
+  const partScale = activePart ? (activePoster?.scale?.[activePart] ?? 1) : 1;
+  const partTools = activePart && activePoster && (
+    <>
+      <span className="pt-label">{PART_LABEL[activePart]}</span>
+      <button type="button" className="pt-btn" aria-label="Aumentar" title="Aumentar" data-testid="part-plus" disabled={partScale >= SCALE_MAX - 1e-6}
+        onClick={() => dispatch({ type: 'scalePart', part: activePart, delta: 0.1 })}>+</button>
+      <small className="pt-pct" data-testid="part-pct">{Math.round(partScale * 100)}%</small>
+      <button type="button" className="pt-btn" aria-label="Diminuir" title="Diminuir" data-testid="part-minus" disabled={partScale <= SCALE_MIN + 1e-6}
+        onClick={() => dispatch({ type: 'scalePart', part: activePart, delta: -0.1 })}>−</button>
+      {activePart === 'name' && (
+        <button type="button" className="pt-btn small" data-testid="part-break" title="Descer parte do nome para a linha de baixo (onde está o cursor)" onClick={breakName}>
+          ↵<small>descer</small>
+        </button>
+      )}
+      {activePart === 'name' && activePoster.name.includes('\n') && (
+        <button type="button" className="pt-btn small" data-testid="part-join" title="Juntar o nome numa linha só"
+          onClick={() => dispatch({ type: 'edit', patch: { name: joinNameLines(activePoster.name) } })}>
+          ⇥<small>juntar</small>
+        </button>
+      )}
+      <button type="button" className="pt-btn small" data-testid="part-reset" title="Voltar todos os tamanhos ao padrão" onClick={() => dispatch({ type: 'resetScale' })}>
+        ↺<small>padrão</small>
+      </button>
+      <button type="button" className="pt-btn small close" aria-label="Fechar" title="Fechar" onClick={() => setActivePart(null)}>✕</button>
+    </>
+  );
 
   const [customTitle, setCustomTitle] = useState(sheet.headlineCustom ?? '');
   useEffect(() => setCustomTitle(sheet.headlineCustom ?? ''), [sheet.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -200,8 +243,17 @@ export function Editor(props: {
             selected={multi ? selected : undefined}
             swapFrom={swapFrom}
             onSelect={(i) => {
+              setActivePart(null);
               dispatch({ type: 'select', index: i });
             }}
+            activeSlot={selected}
+            activePart={free ? null : activePart}
+            onPickPart={free ? undefined : (i, part) => {
+              if (swapFrom != null) return;
+              if (i !== selected) dispatch({ type: 'select', index: i });
+              setActivePart(part);
+            }}
+            partTools={free ? undefined : partTools}
           />
         </div>
       </section>
@@ -240,7 +292,7 @@ export function Editor(props: {
                 aria-selected={selected === i}
                 data-testid={`tab-${i}`}
                 className={`product-tab ${selected === i ? 'on' : ''} ${isPosterEmpty(p) ? 'empty' : ''}`}
-                onClick={() => dispatch({ type: 'select', index: i })}
+                onClick={() => { setActivePart(null); dispatch({ type: 'select', index: i }); }}
               >
                 <b>{free ? 'CARTAZ' : 'PRODUTO'} {i + 1}</b>
                 <span>{isPosterEmpty(p) ? 'vazio' : posterLabel(p!) || 'sem nome'}</span>
@@ -257,6 +309,8 @@ export function Editor(props: {
             poster={sheet.slots[selected]}
             headlineDefault={sheetHeadline(sheet)}
             nameRef={nameRef}
+            onBreakName={breakName}
+            onResetSizes={() => dispatch({ type: 'resetScale' })}
             onChange={(patch) => dispatch({ type: 'edit', patch })}
           />
         )}

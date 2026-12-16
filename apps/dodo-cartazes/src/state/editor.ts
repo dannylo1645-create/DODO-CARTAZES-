@@ -1,7 +1,7 @@
-import type { FormatId, Headline, PaperColor, Poster, Sheet } from '@dodo/types';
+import type { FormatId, Headline, PaperColor, Poster, PosterPart, Sheet } from '@dodo/types';
 import {
   clearSheet, clearSlot, emptyFreePoster, sheetHeadline, createSheet, duplicateSlot, isPosterEmpty, repeatInAll, setCutLines, setFormat,
-  applyHeadlineToAll, setCutMode, setPaper, swapSlots, updateAllPosters, updatePoster,
+  applyHeadlineToAll, resetScale, scalePart, setCutMode, setPaper, swapSlots, updateAllPosters, updatePoster,
 } from '@dodo/cartazes-core';
 
 /** Estado da tela de criação. Toda regra de cartaz vem do @dodo/cartazes-core. */
@@ -31,7 +31,9 @@ export type EditorAction =
   | { type: 'cancelSwap' }
   | { type: 'repeatAll' }
   | { type: 'clearAll' }
-  | { type: 'newSheet' };
+  | { type: 'newSheet' }
+  | { type: 'scalePart'; part: PosterPart; delta: number }
+  | { type: 'resetScale' };
 
 export function blankSheet(kind: 'price' | 'free', base?: Sheet): Sheet {
   return createSheet({
@@ -106,6 +108,14 @@ export function editorReducer(state: EditorState, a: EditorAction): EditorState 
       return { ...state, sheet: repeatInAll(sheet, state.selected) };
     case 'clearAll':
       return { ...state, sheet: clearSheet(sheet), selected: 0, swapFrom: null };
+    case 'scalePart': {
+      const next = scalePart(sheet, state.selected, a.part, a.delta);
+      return { ...state, sheet: state.sameForAll && multi ? repeatInAll(next, state.selected) : next };
+    }
+    case 'resetScale': {
+      const next = resetScale(sheet, state.selected);
+      return { ...state, sheet: state.sameForAll && multi ? repeatInAll(next, state.selected) : next };
+    }
     case 'newSheet':
       return { ...state, sheet: blankSheet(state.kind, sheet), selected: 0, swapFrom: null };
   }

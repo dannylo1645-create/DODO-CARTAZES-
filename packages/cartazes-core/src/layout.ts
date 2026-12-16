@@ -1,4 +1,4 @@
-import type { PaperColor, Poster, Sheet } from '@dodo/types';
+import type { PaperColor, Poster, PosterPart, Sheet } from '@dodo/types';
 import { splitCents } from '@dodo/shared';
 import type { FontRole } from './fonts';
 import type { Line, Orientation, Rect } from './formats';
@@ -11,7 +11,7 @@ import { PROVISIONAL_TEMPLATE } from './template';
 /** Operações de desenho em milímetros — independentes de SVG, PDF ou tela. */
 export type DrawOp =
   | { kind: 'rect'; x: number; y: number; w: number; h: number; fill: string }
-  | { kind: 'text'; x: number; y: number; text: string; font: FontRole; size: number; fill: string; width: number }
+  | { kind: 'text'; x: number; y: number; text: string; font: FontRole; size: number; fill: string; width: number; part?: PosterPart }
   | { kind: 'line'; x1: number; y1: number; x2: number; y2: number; stroke: string; width: number; dash: number[] };
 
 export interface SlotLayout {
@@ -21,6 +21,8 @@ export interface SlotLayout {
   /** Área impressa do cartaz (com margens descontadas). */
   area: Rect;
   empty: boolean;
+  /** Caixas de cada parte do cartaz (para clicar e ajustar o tamanho na prévia). */
+  parts: { part: PosterPart; x: number; y: number; w: number; h: number }[];
 }
 
 export interface SheetLayout {
@@ -55,14 +57,26 @@ export function layoutSheet(sheet: Sheet, measurer: TextMeasurer, template: Post
     const area = posterArea(cell, w, h, template);
     const poster = sheet.slots[index];
     const empty = isPosterEmpty(poster);
+    const parts: SlotLayout['parts'] = [];
     if (!empty) {
       const bg = template.printBackground[sheet.paper];
-      ops.push(...(poster!.kind === 'free'
+      const mine = poster!.kind === 'free'
         ? layoutFreePoster(poster!, area, measurer, template, bg)
-        : layoutPoster(poster!, resolveHeadlineText(sheet, index), area, measurer, template, bg)));
+        : layoutPoster(poster!, resolveHeadlineText(sheet, index), area, measurer, template, bg);
+      ops.push(...mine);
       if (sheet.cutLines && (sheet.cutMode ?? 'all') === 'all') ops.push(...outline(area, template));
+      // caixa de cada parte = união dos textos daquela parte
+      const boxes = new Map<PosterPart, { x1: number; y1: number; x2: number; y2: number }>();
+      for (const op of mine) {
+        if (op.kind !== 'text' || !op.part) continue;
+        const e = measurer.extent(op.text, op.font);
+        const b = { x1: op.x, x2: op.x + op.width, y1: op.y - e.top * op.size, y2: op.y - e.bottom * op.size };
+        const cur = boxes.get(op.part);
+        boxes.set(op.part, cur ? { x1: Math.min(cur.x1, b.x1), y1: Math.min(cur.y1, b.y1), x2: Math.max(cur.x2, b.x2), y2: Math.max(cur.y2, b.y2) } : b);
+      }
+      for (const [part, b] of boxes) parts.push({ part, x: b.x1, y: b.y1, w: b.x2 - b.x1, h: b.y2 - b.y1 });
     }
-    return { index, cell, area, empty };
+    return { index, cell, area, empty, parts };
   });
 
   if (sheet.cutLines) {
@@ -95,6 +109,11 @@ export function layoutFreePoster(p: Poster, area: Rect, m: TextMeasurer, t: Post
   }
   return ops;
 }
+
+/** Limites do ajuste fino de tamanho. */
+export const SCALE_MIN = 0.5;
+export const SCALE_MAX = 2;
+export const clampScale = (v: number | undefined) => Math.min(SCALE_MAX, Math.max(SCALE_MIN, v ?? 1));
 
 /** Linhas de corte nas quatro laterais de um cartaz preenchido. */
 function outline(a: Rect, t: PosterTemplate): DrawOp[] {
@@ -137,6 +156,17 @@ const LINE_GAP = 0.1; // em, entre duas linhas do nome
 
 /** Nome do produto: 1 linha ou 2 linhas (quebra mais equilibrada), o que der a maior fonte. */
 function fitName(text: string, maxW: number, maxH: number, m: TextMeasurer, maxH2 = maxH): Fitted {
+  // Quebra manual: o usuário escolheu onde cada linha começa.
+  if (text.includes('\n')) {
+    const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
+    if (lines.length === 1) return fitSingle(lines[0], 'display', maxW, maxH, m);
+    const { top, bottom } = m.extent(lines.join(''), 'display');
+    const lineH = top - bottom;
+    const widest = Math.max(...lines.map((l) => m.width(l, 'display')), 0.01);
+    const n = lines.length;
+    const size = Math.min(maxW / widest, maxH2 / (n * lineH + (n - 1) * LINE_GAP));
+    return { size, lines, top, bottom };
+  }
   let best = fitSingle(text, 'display', maxW, maxH, m);
   let bestWidest = Infinity;
   const words = text.split(' ').filter(Boolean);
@@ -165,7 +195,7 @@ function blockHeight(f: Fitted) {
 }
 
 /** Gera as operações de texto centralizadas horizontalmente a partir de "y" (topo do bloco). */
-function textBlock(f: Fitted, font: FontRole, x: number, w: number, y: number, fill: string, m: TextMeasurer): DrawOp[] {
+function textBlock(f: Fitted, font: FontRole, x: number, w: number, y: number, fill: string, m: TextMeasurer, part?: PosterPart): DrawOp[] {
   const lh = (f.top - f.bottom) * f.size;
   return f.lines.map((line, i) => {
     const width = m.width(line, font) * f.size;
@@ -178,6 +208,7 @@ function textBlock(f: Fitted, font: FontRole, x: number, w: number, y: number, f
       size: f.size,
       fill,
       width,
+      part,
     };
   });
 }
@@ -188,7 +219,11 @@ export function layoutPoster(
   background: string | null = t.printYellow,
 ): DrawOp[] {
   // Preço maior = título e nome mais baixos (o restante do espaço vai para o preço).
-  const k = p.price != null ? t.priceSizeFactor[p.priceSize ?? 'large'] : 1;
+  // Ajuste fino (+/−) por parte. Preço maior que o padrão tira espaço das outras partes.
+  const userPrice = clampScale(p.scale?.price);
+  const k = (p.price != null ? t.priceSizeFactor[p.priceSize ?? 'large'] : 1) / Math.max(1, userPrice);
+  const priceShrink = Math.min(1, userPrice);
+  const sc = (part: PosterPart) => clampScale(p.scale?.[part]);
   const offer = headline !== null;
   const ops: DrawOp[] = background ? [{ kind: 'rect', ...area, fill: background }] : [];
   const pad = Math.min(area.w, area.h) * t.paddingRatio;
@@ -202,17 +237,17 @@ export function layoutPoster(
 
   // Título (OFERTA / PROMOÇÃO / NOVIDADE). Sem título o espaço é redistribuído.
   if (headline) {
-    const f = fitSingle(headline, 'display', W * S, H * t.layout.offerHeight * k * S, m);
-    ops.push(...textBlock(f, 'display', x, W, cursor, t.colors.offer, m));
+    const f = fitSingle(headline, 'display', W * S, H * t.layout.offerHeight * k * sc('headline') * S, m);
+    ops.push(...textBlock(f, 'display', x, W, cursor, t.colors.offer, m, 'headline'));
     cursor += blockHeight(f) + gap;
   }
 
   // Informação complementar no rodapé.
   const complement = (p.complement ?? '').trim().toLocaleUpperCase('pt-BR');
   if (complement) {
-    const f = fitSingle(complement, 'body', W * S, H * t.layout.complementHeight * S, m);
+    const f = fitSingle(complement, 'body', W * S, H * t.layout.complementHeight * sc('complement') * S, m);
     const bh = blockHeight(f);
-    ops.push(...textBlock(f, 'body', x, W, bottom - bh, t.colors.complement, m));
+    ops.push(...textBlock(f, 'body', x, W, bottom - bh, t.colors.complement, m, 'complement'));
     bottom -= bh + gap;
   }
 
@@ -224,14 +259,14 @@ export function layoutPoster(
   const content: DrawOp[] = [];
   if (name) {
     const avail = bottom - cursor;
-    const maxH = hasPrice ? H * k * (offer ? t.layout.nameMaxWithOffer : t.layout.nameMaxWithoutOffer) : avail;
+    const maxH = hasPrice ? H * k * sc('name') * (offer ? t.layout.nameMaxWithOffer : t.layout.nameMaxWithoutOffer) : avail;
     const maxH2 = hasPrice ? maxH * (1 + (t.layout.twoLineBoost - 1) * k) : avail;
     const f = fitName(name, W * S, Math.min(maxH, avail) * S, m, Math.min(maxH2, avail) * S);
-    content.push(...textBlock(f, 'display', x, W, cursor, t.colors.name, m));
+    content.push(...textBlock(f, 'display', x, W, cursor, t.colors.name, m, 'name'));
     cursor += blockHeight(f) + (hasPrice ? gap : 0);
   }
   if (hasPrice) {
-    const price = layoutPrice(p, { x, y: cursor, w: W, h: bottom - cursor }, m, t);
+    const price = layoutPrice(p, { x, y: cursor, w: W, h: bottom - cursor }, m, t, priceShrink);
     content.push(...price.ops);
     cursor += price.height;
   }
@@ -243,7 +278,7 @@ export function layoutPoster(
 }
 
 /** Preço: R$ pequeno, inteiros grandes, centavos menores e unidade abaixo dos centavos. */
-function layoutPrice(p: Poster, box: Rect, m: TextMeasurer, t: PosterTemplate): { ops: DrawOp[]; height: number } {
+function layoutPrice(p: Poster, box: Rect, m: TextMeasurer, t: PosterTemplate, shrink = 1): { ops: DrawOp[]; height: number } {
   if (box.h <= 0 || box.w <= 0) return { ops: [], height: 0 };
   const pr = t.price;
   const { reais, cents } = splitCents(p.price!);
@@ -271,7 +306,7 @@ function layoutPrice(p: Poster, box: Rect, m: TextMeasurer, t: PosterTemplate): 
     : centsTop + centsBottom;
   const totalH = Math.max(intH, rightH);
 
-  const s = Math.min((box.w * t.safety) / totalW, (box.h * t.safety) / totalH);
+  const s = Math.min((box.w * t.safety) / totalW, (box.h * t.safety) / totalH) * shrink;
   const groupW = totalW * s;
   const groupH = totalH * s;
   const left = box.x + (box.w - groupW) / 2;
@@ -280,7 +315,7 @@ function layoutPrice(p: Poster, box: Rect, m: TextMeasurer, t: PosterTemplate): 
 
   const ops: DrawOp[] = [];
   const text = (txt: string, font: FontRole, xx: number, yy: number, size: number, fill: string) =>
-    ops.push({ kind: 'text', x: xx, y: yy, text: txt, font, size, fill, width: m.width(txt, font) * size });
+    ops.push({ kind: 'text', x: xx, y: yy, text: txt, font, size, fill, width: m.width(txt, font) * size, part: 'price' });
 
   // R$ alinhado ao topo dos números
   text('R$', 'display', left, top + eCur.top * pr.currencyScale * s, pr.currencyScale * s, t.colors.price);
