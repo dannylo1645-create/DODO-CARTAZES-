@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { PosterEngine } from '@dodo/cartazes-core';
-import { createPosterEngine } from '@dodo/cartazes-core';
+import { createPosterEngine, isPosterEmpty } from '@dodo/cartazes-core';
 import type { Sheet } from '@dodo/types';
 import { loadFonts } from './services/fonts';
 import { Editor } from './components/Editor';
@@ -9,14 +9,23 @@ import { Logo } from './components/Logo';
 import { ToastProvider } from './components/Toast';
 import { loadDraft } from './services/draft';
 
-type Tab = 'criar' | 'historico';
+type Tab = 'preco' | 'livre' | 'salvos' | 'historico';
+
+const TABS: { id: Tab; long: string; short: string }[] = [
+  { id: 'preco', long: 'Cartaz de preço', short: 'Preço' },
+  { id: 'livre', long: 'Cartaz livre', short: 'Livre' },
+  { id: 'salvos', long: 'Salvos', short: 'Salvos' },
+  { id: 'historico', long: 'Histórico', short: 'Histórico' },
+];
 
 export function App() {
   const [engine, setEngine] = useState<PosterEngine | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<Tab>('criar');
-  const [incoming, setIncoming] = useState<{ sheet: Sheet; nonce: number } | null>(null);
-  const [initial] = useState(() => loadDraft());
+  const [tab, setTab] = useState<Tab>('preco');
+  // Folha vinda de Salvos/Histórico, aberta na próxima montagem do editor daquela aba.
+  const [pending, setPending] = useState<{ kind: 'price' | 'free'; sheet: Sheet; nonce: number } | null>(null);
+  const [version, setVersion] = useState(0);
+  const bump = () => setVersion((v) => v + 1);
 
   useEffect(() => {
     loadFonts()
@@ -24,9 +33,11 @@ export function App() {
       .catch((e) => setError(String(e?.message ?? e)));
   }, []);
 
+  /** Abre uma folha salva/impressa na aba certa (preço ou livre). */
   const openInEditor = (sheet: Sheet) => {
-    setIncoming({ sheet, nonce: Date.now() });
-    setTab('criar');
+    const isFree = sheet.slots.some((p) => !isPosterEmpty(p) && p!.kind === 'free');
+    setPending({ kind: isFree ? 'free' : 'price', sheet, nonce: Date.now() });
+    setTab(isFree ? 'livre' : 'preco');
   };
 
   return (
@@ -41,12 +52,12 @@ export function App() {
             </div>
           </div>
           <nav className="tabs" role="tablist">
-            <button role="tab" aria-selected={tab === 'criar'} className={tab === 'criar' ? 'active' : ''} onClick={() => setTab('criar')}>
-              Criar cartaz
-            </button>
-            <button role="tab" aria-selected={tab === 'historico'} className={tab === 'historico' ? 'active' : ''} onClick={() => setTab('historico')}>
-              Histórico
-            </button>
+            {TABS.map((t) => (
+              <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'active' : ''} onClick={() => setTab(t.id)} data-testid={`nav-${t.id}`}>
+                <span className="long">{t.long}</span>
+                <span className="short">{t.short}</span>
+              </button>
+            ))}
           </nav>
         </header>
 
@@ -54,10 +65,26 @@ export function App() {
         {!engine && !error && <div className="loading">Carregando…</div>}
         {engine && (
           <>
-            <div hidden={tab !== 'criar'} className="tab-panel">
-              <Editor engine={engine} initial={initial} incoming={incoming} />
-            </div>
-            {tab === 'historico' && <HistoryView engine={engine} onOpen={openInEditor} />}
+            {(tab === 'preco' || tab === 'livre') && (() => {
+              const kind = tab === 'preco' ? 'price' : 'free';
+              const incoming = pending?.kind === kind ? pending : null;
+              // o rascunho de cada aba fica no navegador, então trocar de aba não perde nada
+              return (
+                <div className="tab-panel">
+                  <Editor
+                    key={kind}
+                    engine={engine}
+                    kind={kind}
+                    initial={incoming?.sheet ?? loadDraft(kind)}
+                    incoming={null}
+                    onMounted={() => incoming && setPending(null)}
+                    onChanged={bump}
+                  />
+                </div>
+              );
+            })()}
+            {tab === 'salvos' && <HistoryView engine={engine} mode="saved" onOpen={openInEditor} version={version} />}
+            {tab === 'historico' && <HistoryView engine={engine} mode="printed" onOpen={openInEditor} version={version} />}
           </>
         )}
       </div>

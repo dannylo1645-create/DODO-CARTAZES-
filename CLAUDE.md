@@ -82,7 +82,11 @@ comercial-dodo/
 3. Espaço vazio **não recebe tinta** (nem fundo amarelo).
 4. Título do cartaz: OFERTA, PROMOÇÃO, NOVIDADE ou SEM TÍTULO (`Headline` em `@dodo/types`; campo `offer` do cartaz e `headline` da folha).
    Sem título, o espaço é redistribuído (nome e preço crescem). Cada produto pode ter o seu título.
-5. Unidade "UN" aparece como **UND**. Nome sempre em MAIÚSCULAS; máscara de preço estilo caixa (499 → 4,99).
+5. Unidade não vem pré-escolhida (`unit: null`): o funcionário escolhe em cada produto. "UN" aparece como **UND**.
+5b. Título de cima pode ser escrito à mão (`headline: 'custom'` + `headlineCustom`), na folha ou por produto.
+5c. Aba **Cartaz livre**: `Poster.kind = 'free'` com `lines` (texto, fonte display/body/marker, cor, tamanho P/M/G).
+5d. **Salvos** (store `historico` do banco `dodo-cartazes`, nome antigo mantido) = SALVAR e NOVO. **Histórico** (banco `dodo-cartazes-impressos`) = cópia fiel automática
+   de cada impressão/PDF, 30 últimos; abrir cria uma cópia para editar. Rascunhos por aba no localStorage. Nome sempre em MAIÚSCULAS; máscara de preço estilo caixa (499 → 4,99).
 6. Nenhum texto pode sair da área do cartaz ou sobrepor outro (há teste automatizado cobrindo todos os formatos).
 7. Geração 100% local: sem IA, sem API paga, funcionando offline depois do primeiro acesso.
 8. Lógica de cartaz fica no `@dodo/cartazes-core` (sem React/DOM), para poder ser exposta por API no futuro.

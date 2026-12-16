@@ -1,6 +1,6 @@
 import { jsPDF } from 'jspdf';
 import type { FontData, FontRole } from './fonts';
-import { FONT_FAMILIES, FONT_FILES, toBase64 } from './fonts';
+import { FONT_FAMILIES, FONT_FILES, FONT_ROLES, toBase64 } from './fonts';
 import metrics from './glyph-metrics.json';
 
 /**
@@ -18,7 +18,7 @@ type GlyphTable = Record<FontRole, { capHeight: number; glyphs: Record<string, [
 const TABLE = metrics as unknown as GlyphTable;
 
 export function registerFonts(doc: jsPDF, fonts: FontData) {
-  for (const role of ['display', 'body'] as FontRole[]) {
+  for (const role of FONT_ROLES) {
     const file = FONT_FILES[role];
     doc.addFileToVFS(file, toBase64(fonts[role]));
     doc.addFont(file, FONT_FAMILIES[role], 'normal');

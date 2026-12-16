@@ -5,7 +5,7 @@ import { centsFromDigits, formatCents } from '@dodo/shared';
 import { emptyPoster } from '@dodo/cartazes-core';
 import { Segmented } from './Segmented';
 
-const HEADLINE_SHORT: Record<Headline, string> = { on: 'oferta', promo: 'promoção', new: 'novidade', off: 'sem título' };
+const HEADLINE_SHORT: Record<Headline, string> = { on: 'oferta', promo: 'promoção', new: 'novidade', off: 'sem título', custom: 'escrito' };
 
 export function PosterForm(props: {
   poster: Poster | null;
@@ -49,8 +49,10 @@ export function PosterForm(props: {
         </div>
       </label>
 
-      <div className="field">
-        <span>Unidade</span>
+      <div className={`field ${p.unit == null ? 'needs-choice' : ''}`}>
+        <span>
+          Unidade {p.unit == null && <b className="needs-tag">escolha uma</b>}
+        </span>
         <div className="unit-grid" role="radiogroup" aria-label="Unidade">
           {UNIT_CODES.map((u: UnitCode) => (
             <button
@@ -106,8 +108,19 @@ export function PosterForm(props: {
             { value: 'promo', label: 'Promoção' },
             { value: 'new', label: 'Novidade' },
             { value: 'off', label: 'Sem título' },
+            { value: 'custom', label: 'Escrever…' },
           ]}
         />
+        {p.offer === 'custom' && (
+          <input
+            className="custom-unit"
+            data-testid="input-poster-headline"
+            value={p.headlineCustom ?? ''}
+            placeholder="Escreva o título deste produto"
+            maxLength={30}
+            onChange={(e) => props.onChange({ headlineCustom: e.target.value.toLocaleUpperCase('pt-BR') })}
+          />
+        )}
       </div>
     </div>
   );

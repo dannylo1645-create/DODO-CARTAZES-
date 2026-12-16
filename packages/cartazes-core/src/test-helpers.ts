@@ -8,5 +8,6 @@ export function loadFontsFromDisk(): FontData {
   return {
     display: new Uint8Array(readFileSync(dir + 'Anton-Regular.ttf')),
     body: new Uint8Array(readFileSync(dir + 'RobotoCondensed-Bold.ttf')),
+    marker: new Uint8Array(readFileSync(dir + 'PermanentMarker-Regular.ttf')),
   };
 }

@@ -1,4 +1,4 @@
-import type { CutMode, FormatId, Headline, PaperColor, Poster, SavedSheet, Sheet } from '@dodo/types';
+import type { CutMode, FormatId, FreeLine, Headline, PaperColor, Poster, SavedSheet, Sheet } from '@dodo/types';
 import { HEADLINE_TEXT, UNIT_LABELS } from '@dodo/types';
 import { newId } from '@dodo/shared';
 import { getFormat } from './formats';
@@ -9,7 +9,7 @@ import { getFormat } from './formats';
  */
 
 export function emptyPoster(partial: Partial<Poster> = {}): Poster {
-  return { price: null, unit: 'KG', offer: 'inherit', ...partial, name: normalizeName(partial.name ?? '') };
+  return { price: null, unit: null, offer: 'inherit', ...partial, name: normalizeName(partial.name ?? '') };
 }
 
 /** Nome do produto sempre em maiúsculas, sem espaços duplicados. */
@@ -18,12 +18,30 @@ export function normalizeName(name: string): string {
 }
 
 export function isPosterEmpty(p: Poster | null | undefined): boolean {
-  return !p || (!p.name.trim() && p.price == null && !(p.complement ?? '').trim());
+  if (!p) return true;
+  if (p.kind === 'free') return !(p.lines ?? []).some((l) => l.text.trim());
+  return !p.name.trim() && p.price == null && !(p.complement ?? '').trim();
+}
+
+/** Nome para listas e busca (no cartaz livre, as linhas de texto). */
+export function posterLabel(p: Poster): string {
+  if (p.kind === 'free') return (p.lines ?? []).map((l) => l.text.trim()).filter(Boolean).join(' ');
+  return p.name.trim();
+}
+
+export const DEFAULT_FREE_LINES: FreeLine[] = [
+  { text: '', font: 'display', color: '#D7101B', size: 2 },
+  { text: '', font: 'display', color: '#111111', size: 3 },
+  { text: '', font: 'body', color: '#111111', size: 1 },
+];
+
+export function emptyFreePoster(): Poster {
+  return { kind: 'free', name: '', price: null, unit: null, offer: 'off', lines: structuredClone(DEFAULT_FREE_LINES) };
 }
 
 /** Texto da unidade exibido no cartaz ('' = sem unidade). */
 export function unitText(p: Poster): string {
-  if (p.unit === 'SEM_UNIDADE') return '';
+  if (!p.unit || p.unit === 'SEM_UNIDADE') return '';
   if (p.unit === 'OUTRA') return normalizeName(p.customUnit ?? '').trim();
   return UNIT_LABELS[p.unit];
 }
@@ -42,7 +60,14 @@ export function resolveHeadline(sheet: Sheet, index: number): Headline {
 
 /** Texto do título do cartaz (null = sem título). */
 export function resolveHeadlineText(sheet: Sheet, index: number): string | null {
-  return HEADLINE_TEXT[resolveHeadline(sheet, index)];
+  const h = resolveHeadline(sheet, index);
+  if (h === 'custom') {
+    const p = sheet.slots[index];
+    const own = p && p.offer === 'custom' ? p.headlineCustom : sheet.headlineCustom;
+    const txt = (own ?? '').trim().toLocaleUpperCase('pt-BR');
+    return txt || null;
+  }
+  return HEADLINE_TEXT[h];
 }
 
 /** Compatibilidade: true quando o cartaz tem algum título. */
@@ -110,9 +135,11 @@ export function setHeadline(sheet: Sheet, headline: Headline): Sheet {
 }
 
 /** Título geral aplicado a TODOS os cartazes (apaga escolhas individuais). */
-export function applyHeadlineToAll(sheet: Sheet, headline: Headline): Sheet {
-  const slots = sheet.slots.map((p) => (p ? { ...p, offer: 'inherit' as const } : p));
-  return touch(sheet, { headline, offerDefault: headline !== 'off', slots });
+export function applyHeadlineToAll(sheet: Sheet, headline: Headline, custom?: string): Sheet {
+  const slots = sheet.slots.map((p) => (p && p.kind !== 'free' ? { ...p, offer: 'inherit' as const } : p));
+  const patch: Partial<Sheet> = { headline, offerDefault: headline !== 'off', slots };
+  if (custom !== undefined) patch.headlineCustom = custom.toLocaleUpperCase('pt-BR');
+  return touch(sheet, patch);
 }
 
 /** Linhas de corte: 'none' desliga, 'middle' só divisões, 'all' divisões + laterais. */
@@ -203,7 +230,7 @@ export function toSavedSheet(sheet: Sheet): SavedSheet {
 }
 
 export function sheetProductNames(sheet: Sheet): string[] {
-  return sheet.slots.filter((s): s is Poster => !isPosterEmpty(s)).map((s) => s.name.trim() || '(sem nome)');
+  return sheet.slots.filter((s): s is Poster => !isPosterEmpty(s)).map((s) => posterLabel(s) || '(sem nome)');
 }
 
 /** Busca sem acentos e sem diferenciar maiúsculas. */

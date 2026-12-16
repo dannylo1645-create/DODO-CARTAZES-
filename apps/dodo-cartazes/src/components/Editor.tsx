@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { PosterEngine } from '@dodo/cartazes-core';
-import { FORMATS, isPosterEmpty, sheetHeadline } from '@dodo/cartazes-core';
+import { FORMATS, isPosterEmpty, posterLabel, sheetHeadline } from '@dodo/cartazes-core';
 import type { FormatId, Headline, PaperColor, Sheet } from '@dodo/types';
 import { editorReducer, initialState } from '../state/editor';
+import type { DraftKind } from '../services/draft';
 import { saveDraft } from '../services/draft';
-import { saveToHistory } from '../services/history';
+import { recordPrinted, saveToSaved } from '../services/history';
 import { downloadBlob } from '../services/download';
 import { createPrintService } from '../services/print';
 import { FormatPicker } from './FormatPicker';
 import { PosterForm } from './PosterForm';
+import { FreePosterForm } from './FreePosterForm';
 import { Preview } from './Preview';
 import { Segmented } from './Segmented';
 import { useToast } from './Toast';
@@ -28,9 +30,17 @@ export const HEADLINE_OPTIONS: { value: Headline; label: string }[] = [
   { value: 'off', label: 'SEM TÍTULO' },
 ];
 
-export function Editor(props: { engine: PosterEngine; initial: Sheet | null; incoming: { sheet: Sheet; nonce: number } | null }) {
-  const { engine } = props;
-  const [state, dispatch] = useReducer(editorReducer, props.initial, initialState);
+export function Editor(props: {
+  engine: PosterEngine;
+  kind: DraftKind;
+  initial: Sheet | null;
+  incoming: { sheet: Sheet; nonce: number } | null;
+  onChanged?: () => void;
+  onMounted?: () => void;
+}) {
+  const { engine, kind } = props;
+  const free = kind === 'free';
+  const [state, dispatch] = useReducer(editorReducer, null, () => initialState(props.initial, kind));
   const { sheet, selected, sameForAll, swapFrom } = state;
   const toast = useToast();
   const nameRef = useRef<HTMLInputElement>(null);
@@ -38,13 +48,16 @@ export function Editor(props: { engine: PosterEngine; initial: Sheet | null; inc
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
+    props.onMounted?.();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
     if (props.incoming) dispatch({ type: 'load', sheet: props.incoming.sheet });
   }, [props.incoming]);
 
   useEffect(() => {
-    const t = setTimeout(() => saveDraft(sheet), 250);
-    return () => clearTimeout(t);
-  }, [sheet]);
+    saveDraft(sheet, kind);
+  }, [sheet, kind]);
 
   const fmt = FORMATS[sheet.format];
   const multi = sheet.slots.length > 1;
@@ -61,13 +74,15 @@ export function Editor(props: { engine: PosterEngine; initial: Sheet | null; inc
 
   const onSave = async () => {
     if (!requireContent()) return;
-    await saveToHistory(sheet);
-    toast({ text: 'Salvo no histórico', kind: 'ok' });
+    await saveToSaved(sheet);
+    props.onChanged?.();
+    toast({ text: 'Guardado em Salvos', kind: 'ok' });
   };
 
   const onPdf = async () => {
     if (!requireContent()) return;
     const saved = await downloadBlob(engine.pdfBlob(sheet), engine.fileName(sheet));
+    if (saved) recordPrinted(sheet, 'pdf').then(() => props.onChanged?.());
     toast(saved ? { text: 'PDF gerado', kind: 'ok' } : { text: 'Não foi possível salvar o PDF', kind: 'error' });
   };
 
@@ -76,6 +91,7 @@ export function Editor(props: { engine: PosterEngine; initial: Sheet | null; inc
     setBusy(true);
     try {
       const r = await printer.print({ sheet });
+      if (r.ok) recordPrinted(sheet, 'print').then(() => props.onChanged?.());
       if (!r.ok) toast({ text: r.message ?? 'Falha ao imprimir', kind: 'error' });
       else if (r.message) toast({ text: r.message, kind: 'info' });
     } finally {
@@ -85,12 +101,28 @@ export function Editor(props: { engine: PosterEngine; initial: Sheet | null; inc
 
   const onClear = () => {
     const previous = sheet;
-    dispatch({ type: 'newSheet' });
+    dispatch({ type: 'clearAll' });
     nameRef.current?.focus();
     if (hasContent) {
       toast({ text: 'Folha limpa', kind: 'info', action: { label: 'Desfazer', run: () => dispatch({ type: 'load', sheet: previous }) } });
     }
   };
+
+  /** NOVO: guarda o cartaz atual em Salvos (se tiver algo) e começa outro em branco. */
+  const onNew = () => {
+    const previous = sheet;
+    dispatch({ type: 'newSheet' });
+    nameRef.current?.focus();
+    if (hasContent) {
+      saveToSaved(previous).then(() => {
+        props.onChanged?.();
+        toast({ text: 'O cartaz anterior ficou guardado em Salvos', kind: 'ok' });
+      });
+    }
+  };
+
+  const [customTitle, setCustomTitle] = useState(sheet.headlineCustom ?? '');
+  useEffect(() => setCustomTitle(sheet.headlineCustom ?? ''), [sheet.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="editor">
@@ -106,14 +138,35 @@ export function Editor(props: { engine: PosterEngine; initial: Sheet | null; inc
             { value: 'yellow', label: <><i className="swatch yellow" />PAPEL AMARELO</>, hint: 'Folha amarela: margens continuam amarelas' },
           ]}
         />
-        <Segmented<Headline>
-          label="Título do cartaz"
-          size="lg"
-          className="offer-switch"
-          value={sheetHeadline(sheet)}
-          onChange={(headline) => dispatch({ type: 'headline', headline })}
-          options={HEADLINE_OPTIONS}
-        />
+        {!free && (
+          <div className="headline-block">
+            <Segmented<Headline>
+              label="Título do cartaz"
+              size="lg"
+              className="offer-switch"
+              value={sheetHeadline(sheet)}
+              onChange={(headline) => {
+                setCustomTitle('');
+                dispatch({ type: 'headline', headline });
+              }}
+              options={HEADLINE_OPTIONS}
+            />
+            <div className="headline-custom">
+              <input
+                data-testid="input-headline"
+                className={sheetHeadline(sheet) === 'custom' ? 'on' : ''}
+                value={customTitle}
+                placeholder="Ou escreva outro título (ex.: SÓ HOJE)"
+                maxLength={30}
+                onChange={(e) => {
+                  const v = e.target.value.toLocaleUpperCase('pt-BR');
+                  setCustomTitle(v);
+                  dispatch(v.trim() ? { type: 'headline', headline: 'custom', custom: v } : { type: 'headline', headline: 'on', custom: '' });
+                }}
+              />
+            </div>
+          </div>
+        )}
       </section>
 
       <section className="preview-area" aria-label="Pré-visualização">
@@ -188,20 +241,24 @@ export function Editor(props: { engine: PosterEngine; initial: Sheet | null; inc
                 className={`product-tab ${selected === i ? 'on' : ''} ${isPosterEmpty(p) ? 'empty' : ''}`}
                 onClick={() => dispatch({ type: 'select', index: i })}
               >
-                <b>PRODUTO {i + 1}</b>
-                <span>{isPosterEmpty(p) ? 'vazio' : p!.name || 'sem nome'}</span>
+                <b>{free ? 'CARTAZ' : 'PRODUTO'} {i + 1}</b>
+                <span>{isPosterEmpty(p) ? 'vazio' : posterLabel(p!) || 'sem nome'}</span>
               </button>
             ))}
           </div>
         ) : (
-          <h2>Produto</h2>
+          <h2>{free ? 'Cartaz livre' : 'Produto'}</h2>
         )}
-        <PosterForm
-          poster={sheet.slots[selected]}
-          headlineDefault={sheetHeadline(sheet)}
-          nameRef={nameRef}
-          onChange={(patch) => dispatch({ type: 'edit', patch })}
-        />
+        {free ? (
+          <FreePosterForm poster={sheet.slots[selected]} onChange={(patch) => dispatch({ type: 'edit', patch })} />
+        ) : (
+          <PosterForm
+            poster={sheet.slots[selected]}
+            headlineDefault={sheetHeadline(sheet)}
+            nameRef={nameRef}
+            onChange={(patch) => dispatch({ type: 'edit', patch })}
+          />
+        )}
 
         {multi && (
           <div className="slot-actions">
@@ -220,6 +277,7 @@ export function Editor(props: { engine: PosterEngine; initial: Sheet | null; inc
       </section>
 
       <footer className="action-bar">
+        <button type="button" className="btn new" onClick={onNew} data-testid="btn-new">NOVO</button>
         <button type="button" className="btn ghost" onClick={onClear} data-testid="btn-clear">LIMPAR</button>
         <button type="button" className="btn outline" onClick={onSave} data-testid="btn-save">SALVAR</button>
         <button type="button" className="btn outline" onClick={onPdf} data-testid="btn-pdf">BAIXAR PDF</button>

@@ -7,10 +7,11 @@ export type PaperColor = 'white' | 'yellow';
 export type CutMode = 'middle' | 'all';
 
 /**
- * Título (selo) do cartaz. 'on' = OFERTA, 'promo' = PROMOÇÃO, 'new' = NOVIDADE, 'off' = sem título.
+ * Título (selo) do cartaz. 'on' = OFERTA, 'promo' = PROMOÇÃO, 'new' = NOVIDADE, 'off' = sem título,
+ * 'custom' = texto escrito pelo usuário (headlineCustom).
  * (O nome "offer" foi mantido por compatibilidade com folhas já salvas.)
  */
-export type Headline = 'on' | 'promo' | 'new' | 'off';
+export type Headline = 'on' | 'promo' | 'new' | 'off' | 'custom';
 /** No cartaz: herda o padrão da folha ('inherit') ou escolhe um título. */
 export type OfferMode = 'inherit' | Headline;
 
@@ -19,7 +20,20 @@ export const HEADLINE_TEXT: Record<Headline, string | null> = {
   promo: 'PROMOÇÃO',
   new: 'NOVIDADE',
   off: null,
+  custom: null,
 };
+
+/** Fontes disponíveis: grossa (Anton), simples (Roboto Condensed Bold), pincel (Permanent Marker). */
+export type PosterFont = 'display' | 'body' | 'marker';
+
+/** Linha de um cartaz livre. */
+export interface FreeLine {
+  text: string;
+  font: PosterFont;
+  color: string;
+  /** Peso relativo da altura da linha: 1 pequeno, 2 médio, 3 grande. */
+  size: 1 | 2 | 3;
+}
 
 export type FormatId =
   | 'full-landscape'
@@ -35,11 +49,18 @@ export type FormatId =
 
 /** Conteúdo de um cartaz. */
 export interface Poster {
+  /** 'price' (padrão): cartaz de preço. 'free': cartaz livre com linhas de texto. */
+  kind?: 'price' | 'free';
+  /** Linhas do cartaz livre. */
+  lines?: FreeLine[];
+  /** Título escrito à mão quando offer = 'custom'. */
+  headlineCustom?: string;
   /** Nome do produto (sempre em maiúsculas). */
   name: string;
   /** Preço em centavos; null = sem preço preenchido. */
   price: Cents | null;
-  unit: UnitCode;
+  /** null = ainda não escolhida (o funcionário precisa escolher). */
+  unit: UnitCode | null;
   /** Usado quando unit = 'OUTRA'. */
   customUnit?: string;
   /** Informação complementar opcional (ex.: "LEVE 3 PAGUE 2"). */
@@ -55,6 +76,8 @@ export interface Sheet extends Entity {
   offerDefault: boolean;
   /** Título geral (padrão para cartazes com offer = 'inherit'). */
   headline?: Headline;
+  /** Texto do título geral quando headline = 'custom'. */
+  headlineCustom?: string;
   cutLines: boolean;
   /** Quando cutLines = true: 'middle' só as divisões da folha; 'all' também as laterais de cada cartaz (padrão). */
   cutMode?: CutMode;
@@ -66,6 +89,9 @@ export interface Sheet extends Entity {
 
 /** Folha salva no histórico. */
 export interface SavedSheet extends Sheet {
+  /** Só no histórico automático: quando foi impresso ou baixado em PDF. */
+  printedAt?: string;
+  printAction?: 'print' | 'pdf';
   savedAt: string;
   /** Texto de busca (nomes dos produtos) gerado ao salvar. */
   searchText: string;

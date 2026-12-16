@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FormatId, Poster, UnitCode } from '@dodo/types';
-import { FORMATS, buildSheet, clearSlot, createMeasurer, createPosterEngine, createSheet, duplicateSlot, layoutSheet, matchesSearch, repeatInAll, setFormat, swapSlots, toSavedSheet, updatePoster } from './index';
+import { FORMATS, applyHeadlineToAll, buildSheet, emptyFreePoster, clearSlot, createMeasurer, createPosterEngine, createSheet, duplicateSlot, layoutSheet, matchesSearch, repeatInAll, setFormat, swapSlots, toSavedSheet, updatePoster } from './index';
 import type { DrawOp } from './layout';
 import { loadFontsFromDisk } from './test-helpers';
 
@@ -181,6 +181,43 @@ describe('operações da folha', () => {
       .filter((o): o is TextOp => o.kind === 'text' && ['OFERTA', 'PROMOÇÃO', 'NOVIDADE'].includes(o.text))
       .map((o) => o.text);
     expect(titles).toEqual(['PROMOÇÃO', 'NOVIDADE', 'OFERTA']);
+  });
+  it('título escrito à mão (geral e por produto)', () => {
+    let s = createSheet({ format: 'half-side-by-side', slots: [{ name: 'A', price: 100 }, { name: 'B', price: 200 }] });
+    s = applyHeadlineToAll(s, 'custom', 'só hoje');
+    s = updatePoster(s, 1, { offer: 'custom', headlineCustom: 'QUEIMA' });
+    const texts = layoutSheet(s, measurer).ops.filter((o): o is TextOp => o.kind === 'text').map((o) => o.text);
+    expect(texts).toContain('SÓ HOJE');
+    expect(texts).toContain('QUEIMA');
+  });
+  it('unidade não vem escolhida automaticamente', () => {
+    const p = createSheet({ slots: [{ name: 'A', price: 100 }] }).slots[0]!;
+    expect(p.unit).toBeNull();
+    const texts = layoutSheet(createSheet({ slots: [{ name: 'A', price: 100 }] }), measurer).ops.filter((o): o is TextOp => o.kind === 'text').map((o) => o.text);
+    expect(texts).not.toContain('KG');
+  });
+  it.each(Object.keys(FORMATS) as FormatId[])('cartaz livre cabe em %s', (format) => {
+    const free = { ...emptyFreePoster(), lines: [
+      { text: 'Hoje tem', font: 'marker' as const, color: '#0B3570', size: 1 as const },
+      { text: 'FEIRA DO HORTIFRÚTI', font: 'display' as const, color: '#D7101B', size: 3 as const },
+      { text: 'Frutas e verduras fresquinhas', font: 'body' as const, color: '#111111', size: 2 as const },
+    ] };
+    const sheet = createSheet({ format, paper: 'yellow', slots: Array(FORMATS[format].slots.length).fill(free) });
+    const l = layoutSheet(sheet, measurer);
+    for (const slot of l.slots) {
+      const c = slot.cell;
+      const mine = l.ops.filter((o): o is TextOp => o.kind === 'text' && o.x >= c.x && o.x <= c.x + c.w && o.y >= c.y && o.y <= c.y + c.h);
+      expect(mine.length).toBe(3);
+      for (const t of mine) {
+        const b = bbox(t);
+        expect(b.x1).toBeGreaterThanOrEqual(slot.area.x - 0.01);
+        expect(b.x2).toBeLessThanOrEqual(slot.area.x + slot.area.w + 0.01);
+        expect(b.y1).toBeGreaterThanOrEqual(slot.area.y - 0.01);
+        expect(b.y2).toBeLessThanOrEqual(slot.area.y + slot.area.h + 0.01);
+      }
+    }
+    const pdf = new TextDecoder('latin1').decode(engine.pdfBytes(sheet));
+    expect(pdf.startsWith('%PDF-')).toBe(true);
   });
   it('trocar de formato preserva cartazes', () => {
     const s = setFormat(base, 'half-side-by-side');

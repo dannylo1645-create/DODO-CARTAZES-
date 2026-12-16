@@ -1,6 +1,6 @@
 import type { FormatId, Headline, PaperColor, Poster, Sheet } from '@dodo/types';
 import {
-  clearSheet, clearSlot, sheetHeadline, createSheet, duplicateSlot, isPosterEmpty, repeatInAll, setCutLines, setFormat,
+  clearSheet, clearSlot, emptyFreePoster, sheetHeadline, createSheet, duplicateSlot, isPosterEmpty, repeatInAll, setCutLines, setFormat,
   applyHeadlineToAll, setCutMode, setPaper, swapSlots, updateAllPosters, updatePoster,
 } from '@dodo/cartazes-core';
 
@@ -12,12 +12,14 @@ export interface EditorState {
   sameForAll: boolean;
   /** Índice de origem quando o usuário está trocando posições. */
   swapFrom: number | null;
+  /** Aba: cartaz de preço ou cartaz livre. */
+  kind: 'price' | 'free';
 }
 
 export type EditorAction =
   | { type: 'load'; sheet: Sheet }
   | { type: 'paper'; paper: PaperColor }
-  | { type: 'headline'; headline: Headline }
+  | { type: 'headline'; headline: Headline; custom?: string }
   | { type: 'cutLines'; mode: 'none' | 'middle' | 'all' }
   | { type: 'format'; format: FormatId }
   | { type: 'select'; index: number }
@@ -31,10 +33,19 @@ export type EditorAction =
   | { type: 'clearAll' }
   | { type: 'newSheet' };
 
-export function initialState(sheet?: Sheet | null): EditorState {
-  const s = sheet ?? createSheet({ format: 'full-landscape', paper: 'white', offerDefault: true });
+export function blankSheet(kind: 'price' | 'free', base?: Sheet): Sheet {
+  return createSheet({
+    format: base?.format ?? 'full-landscape',
+    paper: base?.paper ?? 'white',
+    headline: kind === 'free' ? 'off' : base ? sheetHeadline(base) : 'on',
+    cutLines: base?.cutLines ?? true,
+  });
+}
+
+export function initialState(sheet?: Sheet | null, kind: 'price' | 'free' = 'price'): EditorState {
+  const s = sheet ?? blankSheet(kind);
   // Cada espaço é sempre um produto independente; "Repetir em todos" copia quando preciso.
-  return { sheet: s, selected: 0, sameForAll: false, swapFrom: null };
+  return { sheet: s, selected: 0, sameForAll: false, swapFrom: null, kind };
 }
 
 export function editorReducer(state: EditorState, a: EditorAction): EditorState {
@@ -42,11 +53,11 @@ export function editorReducer(state: EditorState, a: EditorAction): EditorState 
   const multi = sheet.slots.length > 1;
   switch (a.type) {
     case 'load':
-      return initialState(a.sheet);
+      return initialState(a.sheet, state.kind);
     case 'paper':
       return { ...state, sheet: setPaper(sheet, a.paper) };
     case 'headline':
-      return { ...state, sheet: applyHeadlineToAll(sheet, a.headline) };
+      return { ...state, sheet: applyHeadlineToAll(sheet, a.headline, a.custom) };
     case 'cutLines':
       return { ...state, sheet: setCutMode(sheet, a.mode) };
     case 'format': {
@@ -68,11 +79,16 @@ export function editorReducer(state: EditorState, a: EditorAction): EditorState 
         sameForAll: a.on,
         sheet: a.on && multi ? repeatInAll(sheet, state.selected) : sheet,
       };
-    case 'edit':
+    case 'edit': {
+      // No cartaz livre, um espaço vazio começa com as linhas padrão.
+      const patch = state.kind === 'free' && isPosterEmpty(sheet.slots[state.selected]) && !sheet.slots[state.selected]
+        ? { ...emptyFreePoster(), ...a.patch }
+        : a.patch;
       return {
         ...state,
-        sheet: state.sameForAll && multi ? updateAllPosters(sheet, a.patch, state.selected) : updatePoster(sheet, state.selected, a.patch),
+        sheet: state.sameForAll && multi ? updateAllPosters(sheet, patch, state.selected) : updatePoster(sheet, state.selected, patch),
       };
+    }
     case 'duplicate': {
       const r = duplicateSlot(sheet, state.selected);
       return { ...state, sheet: r.sheet, selected: r.target };
@@ -90,10 +106,7 @@ export function editorReducer(state: EditorState, a: EditorAction): EditorState 
       return { ...state, sheet: repeatInAll(sheet, state.selected) };
     case 'clearAll':
       return { ...state, sheet: clearSheet(sheet), selected: 0, swapFrom: null };
-    case 'newSheet': {
-      // Nova folha: mesmo papel/formato/oferta, sem cartazes, novo id no histórico.
-      const fresh = createSheet({ format: sheet.format, paper: sheet.paper, headline: sheetHeadline(sheet), cutLines: sheet.cutLines });
-      return { ...state, sheet: fresh, selected: 0, swapFrom: null };
-    }
+    case 'newSheet':
+      return { ...state, sheet: blankSheet(state.kind, sheet), selected: 0, swapFrom: null };
   }
 }

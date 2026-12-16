@@ -56,7 +56,10 @@ export function layoutSheet(sheet: Sheet, measurer: TextMeasurer, template: Post
     const poster = sheet.slots[index];
     const empty = isPosterEmpty(poster);
     if (!empty) {
-      ops.push(...layoutPoster(poster!, resolveHeadlineText(sheet, index), area, measurer, template, template.printBackground[sheet.paper]));
+      const bg = template.printBackground[sheet.paper];
+      ops.push(...(poster!.kind === 'free'
+        ? layoutFreePoster(poster!, area, measurer, template, bg)
+        : layoutPoster(poster!, resolveHeadlineText(sheet, index), area, measurer, template, bg)));
       if (sheet.cutLines && (sheet.cutMode ?? 'all') === 'all') ops.push(...outline(area, template));
     }
     return { index, cell, area, empty };
@@ -66,6 +69,31 @@ export function layoutSheet(sheet: Sheet, measurer: TextMeasurer, template: Post
     for (const d of fmt.divisions) ops.push(cutLine(d, w, h, template));
   }
   return { width: w, height: h, orientation: fmt.orientation, paper: sheet.paper, ops, slots, template };
+}
+
+/**
+ * Cartaz livre: cada linha com fonte, cor e peso de tamanho próprios.
+ * A altura é dividida pelos pesos; cada linha cresce até caber na largura.
+ * O bloco final fica centralizado no cartaz.
+ */
+export function layoutFreePoster(p: Poster, area: Rect, m: TextMeasurer, t: PosterTemplate, background: string | null): DrawOp[] {
+  const ops: DrawOp[] = background ? [{ kind: 'rect', ...area, fill: background }] : [];
+  const lines = (p.lines ?? []).map((l) => ({ ...l, text: l.text.trim() })).filter((l) => l.text);
+  if (!lines.length) return ops;
+  const pad = Math.min(area.w, area.h) * t.paddingRatio;
+  const W = area.w - 2 * pad;
+  const H = area.h - 2 * pad;
+  const gap = H * 0.04;
+  const totalWeight = lines.reduce((s, l) => s + l.size, 0);
+  const avail = H - gap * (lines.length - 1);
+  const fitted = lines.map((l) => ({ l, f: fitSingle(l.text, l.font, W * t.safety, (avail * l.size) / totalWeight * t.safety, m) }));
+  const blockH = fitted.reduce((s, x) => s + blockHeight(x.f), 0) + gap * (lines.length - 1);
+  let y = area.y + pad + (H - blockH) / 2;
+  for (const { l, f } of fitted) {
+    ops.push(...textBlock(f, l.font, area.x + pad, W, y, l.color, m));
+    y += blockHeight(f) + gap;
+  }
+  return ops;
 }
 
 /** Linhas de corte nas quatro laterais de um cartaz preenchido. */

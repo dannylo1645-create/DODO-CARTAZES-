@@ -3,7 +3,7 @@ import type { PosterEngine } from '@dodo/cartazes-core';
 import { FORMATS, cloneSheet, isPosterEmpty, matchesSearch, sheetProductNames, updatePoster } from '@dodo/cartazes-core';
 import { centsFromDigits, formatCents } from '@dodo/shared';
 import type { SavedSheet, Sheet } from '@dodo/types';
-import { historyRepo, listHistory, saveToHistory } from '../services/history';
+import { PRINTED_LIMIT, listPrinted, listSaved, printedRepo, recordPrinted, savedRepo, saveToSaved } from '../services/history';
 import { downloadBlob } from '../services/download';
 import { createPrintService } from '../services/print';
 import { Preview } from './Preview';
@@ -11,23 +11,36 @@ import { useToast } from './Toast';
 
 const dateFmt = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 
-export function HistoryView({ engine, onOpen }: { engine: PosterEngine; onOpen: (s: Sheet) => void }) {
+/**
+ * mode 'saved': o que o funcionário guardou (SALVAR/NOVO) — pode editar preço, duplicar, excluir.
+ * mode 'printed': histórico automático e fiel dos últimos impressos/PDF — abrir cria uma CÓPIA para editar.
+ */
+export function HistoryView({ engine, onOpen, mode, version = 0 }: { engine: PosterEngine; onOpen: (s: Sheet) => void; mode: 'saved' | 'printed'; version?: number }) {
+  const printedMode = mode === 'printed';
+  const repo = printedMode ? printedRepo : savedRepo;
   const [items, setItems] = useState<SavedSheet[] | null>(null);
   const [query, setQuery] = useState('');
   const toast = useToast();
   const printer = useMemo(() => createPrintService(engine), [engine]);
 
-  const reload = useCallback(() => listHistory().then(setItems), []);
+  const reload = useCallback(() => (printedMode ? listPrinted() : listSaved()).then(setItems), [printedMode]);
   useEffect(() => {
     reload();
-  }, [reload]);
+  }, [reload, version]);
 
   const filtered = (items ?? []).filter((s) => matchesSearch(s, query));
 
   return (
     <div className="history">
       <div className="history-head">
-        <h1>Histórico de cartazes</h1>
+        <div>
+          <h1>{printedMode ? 'Histórico de impressões' : 'Cartazes salvos'}</h1>
+          <p className="muted sub">
+            {printedMode
+              ? `Tudo o que foi impresso ou baixado em PDF fica aqui automaticamente, do jeito que saiu (os ${PRINTED_LIMIT} últimos).`
+              : 'Cartazes que você guardou com SALVAR ou NOVO. Ficam aqui até você excluir.'}
+          </p>
+        </div>
         <input
           type="search"
           className="search"
@@ -38,7 +51,11 @@ export function HistoryView({ engine, onOpen }: { engine: PosterEngine; onOpen: 
         />
       </div>
       {items === null && <p className="muted">Carregando…</p>}
-      {items && items.length === 0 && <p className="muted empty-state">Nenhum cartaz salvo ainda. Use o botão SALVAR na tela de criação.</p>}
+      {items && items.length === 0 && (
+        <p className="muted empty-state">
+          {printedMode ? 'Nada impresso ainda. Ao imprimir ou baixar o PDF, o cartaz aparece aqui.' : 'Nenhum cartaz salvo ainda. Use SALVAR ou NOVO na tela de criação.'}
+        </p>
+      )}
       {items && items.length > 0 && filtered.length === 0 && <p className="muted">Nenhum cartaz encontrado para “{query}”.</p>}
       <div className="history-list">
         {filtered.map((s) => (
@@ -46,21 +63,29 @@ export function HistoryView({ engine, onOpen }: { engine: PosterEngine; onOpen: 
             key={s.id}
             sheet={s}
             engine={engine}
-            onOpen={() => onOpen(s)}
+            printedMode={printedMode}
+            onOpen={() => onOpen(printedMode ? cloneSheet(s) : s)}
             onDuplicate={async () => {
-              await saveToHistory(cloneSheet(s));
-              toast({ text: 'Cópia criada', kind: 'ok' });
+              await saveToSaved(cloneSheet(s));
+              toast({ text: printedMode ? 'Guardado em Salvos' : 'Cópia criada', kind: 'ok' });
               reload();
             }}
-            onPrint={() => printer.print({ sheet: s })}
-            onPdf={() => downloadBlob(engine.pdfBlob(s), engine.fileName(s))}
+            onPrint={async () => {
+              const r = await printer.print({ sheet: s });
+              if (r.ok) await recordPrinted(s, 'print');
+              reload();
+            }}
+            onPdf={async () => {
+              if (await downloadBlob(engine.pdfBlob(s), engine.fileName(s))) await recordPrinted(s, 'pdf');
+              reload();
+            }}
             onDelete={async () => {
-              await historyRepo.delete(s.id);
-              toast({ text: 'Cartaz excluído', kind: 'info', action: { label: 'Desfazer', run: () => historyRepo.put(s).then(reload) } });
+              await repo.delete(s.id);
+              toast({ text: 'Cartaz excluído', kind: 'info', action: { label: 'Desfazer', run: () => repo.put(s).then(reload) } });
               reload();
             }}
             onSavePrices={async (next) => {
-              await saveToHistory(next);
+              await saveToSaved(next);
               toast({ text: 'Preço atualizado', kind: 'ok' });
               reload();
             }}
@@ -74,10 +99,11 @@ export function HistoryView({ engine, onOpen }: { engine: PosterEngine; onOpen: 
 function HistoryCard(props: {
   sheet: SavedSheet;
   engine: PosterEngine;
+  printedMode: boolean;
   onOpen: () => void;
   onDuplicate: () => void;
-  onPrint: () => void;
-  onPdf: () => void;
+  onPrint: () => void | Promise<void>;
+  onPdf: () => void | Promise<void>;
   onDelete: () => void;
   onSavePrices: (s: Sheet) => void;
 }) {
@@ -95,13 +121,16 @@ function HistoryCard(props: {
       <div className="history-body">
         <h3>{names.join(' · ') || 'Sem produtos'}</h3>
         <p className="muted">
-          {fmt.label} · Papel {sheet.paper === 'white' ? 'branco' : 'amarelo'} · {dateFmt.format(new Date(sheet.savedAt))}
+          {fmt.label} · Papel {sheet.paper === 'white' ? 'branco' : 'amarelo'} ·{' '}
+          {props.printedMode
+            ? `${sheet.printAction === 'pdf' ? 'PDF baixado' : 'Impresso'} em ${dateFmt.format(new Date(sheet.printedAt ?? sheet.savedAt))}`
+            : dateFmt.format(new Date(sheet.savedAt))}
         </p>
 
         {editing ? (
           <div className="price-edit">
             {editing.slots.map((p, i) =>
-              isPosterEmpty(p) ? null : (
+              isPosterEmpty(p) || p!.kind === 'free' ? null : (
                 <label key={i} className="price-edit-row">
                   <span>{p!.name || `Espaço ${i + 1}`}</span>
                   <div className="price-input sm">
@@ -125,9 +154,18 @@ function HistoryCard(props: {
           </div>
         ) : (
           <div className="history-actions">
-            <button onClick={() => setEditing(structuredClone(sheet))} data-testid="history-edit-price">Editar preço</button>
-            <button onClick={props.onOpen} data-testid="history-open">Alterar modelo</button>
-            <button onClick={props.onDuplicate} data-testid="history-duplicate">Duplicar</button>
+            {props.printedMode ? (
+              <>
+                <button onClick={props.onOpen} data-testid="history-open">Abrir para editar</button>
+                <button onClick={props.onDuplicate} data-testid="history-keep">Guardar em Salvos</button>
+              </>
+            ) : (
+              <>
+                <button onClick={() => setEditing(structuredClone(sheet))} data-testid="history-edit-price">Editar preço</button>
+                <button onClick={props.onOpen} data-testid="history-open">Alterar modelo</button>
+                <button onClick={props.onDuplicate} data-testid="history-duplicate">Duplicar</button>
+              </>
+            )}
             <button onClick={props.onPrint}>Reimprimir</button>
             <button onClick={props.onPdf} data-testid="history-pdf">Baixar PDF</button>
             {confirmDelete ? (

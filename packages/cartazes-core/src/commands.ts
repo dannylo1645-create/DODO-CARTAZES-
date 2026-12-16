@@ -44,7 +44,7 @@ export function buildSheet(input: BuildSheetInput): Sheet {
     emptyPoster({
       name: p.name,
       price: p.priceCents ?? (p.price !== undefined ? parsePrice(p.price) : null),
-      unit: p.unit ?? 'KG',
+      unit: p.unit ?? null,
       customUnit: p.customUnit,
       complement: p.complement,
       offer: p.offer ?? 'inherit',

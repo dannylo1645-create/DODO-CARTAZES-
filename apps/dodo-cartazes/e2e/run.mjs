@@ -52,6 +52,11 @@ await headline('SEM TÍTULO');
 ok(!(await printTexts()).some((t) => ['OFERTA', 'PROMOÇÃO', 'NOVIDADE'].includes(t)), 'SEM TÍTULO remove o cabeçalho');
 await headline('OFERTA');
 ok((await page.textContent('.unit-grid')).includes('UND'), 'unidade UND');
+ok((await page.$$('.unit-grid [aria-checked=true]')).length === 0 && !(await printTexts()).includes('KG'), 'unidade não vem escolhida automaticamente');
+await page.fill('[data-testid=input-headline]', 'só hoje');
+ok((await printTexts()).includes('SÓ HOJE'), 'título escrito à mão no topo');
+await page.fill('[data-testid=input-headline]', '');
+ok((await printTexts()).includes('OFERTA'), 'apagar o título escrito volta para OFERTA');
 
 // 3) Papel amarelo muda só a pré-visualização
 await page.click('text=PAPEL AMARELO');
@@ -153,15 +158,19 @@ await tab.close();
 
 // 9) Salvar e histórico
 await page.click('[data-testid=btn-save]');
-await page.waitForSelector('text=Salvo no histórico');
+await page.waitForSelector('text=Guardado em Salvos');
 await page.click('text=A4 vertical');
-await page.click('[data-testid=btn-clear]');
+await page.click('[data-testid=btn-new]');
+ok(!(await printTexts()).includes('BATATA'), 'NOVO começa um cartaz em branco');
 await page.fill('[data-testid=input-name]', 'maçã gala');
 await page.fill('[data-testid=input-price]', '899');
 await page.click('[data-testid=btn-save]');
-await page.click('role=tab[name="Histórico"]');
+await page.click('[data-testid=nav-historico]');
 await page.waitForSelector('[data-testid=history-card]');
-ok((await page.$$('[data-testid=history-card]')).length === 2, 'histórico com 2 folhas');
+ok((await page.$$('[data-testid=history-card]')).length === 2, 'histórico automático: PDF e impressão registrados');
+await page.click('[data-testid=nav-salvos]');
+await page.waitForSelector('[data-testid=history-card]');
+ok((await page.$$('[data-testid=history-card]')).length === 2, 'salvos com 2 folhas');
 await page.fill('[data-testid=history-search]', 'maca');
 ok((await page.$$('[data-testid=history-card]')).length === 1, 'pesquisa sem acento ("maca" encontra MAÇÃ)');
 await page.click('[data-testid=history-edit-price]');
@@ -185,6 +194,33 @@ await shot(page, '03-historico');
 await page.click('[data-testid=history-open] >> nth=0');
 await page.waitForSelector('.editor');
 ok((await page.inputValue('[data-testid=input-name]')).length > 0, 'abrir do histórico para alterar o modelo');
+
+// 9b) Histórico automático: abrir para editar
+await page.click('[data-testid=nav-historico]');
+await page.waitForSelector('[data-testid=history-card]');
+await page.click('[data-testid=history-open] >> nth=0');
+await page.waitForSelector('.editor');
+ok((await printTexts()).includes('MAÇÃ GALA'), 'histórico: abrir o último impresso para editar (PDF baixado pelos Salvos)');
+
+// 9c) Cartaz livre
+await page.click('[data-testid=nav-livre]');
+await page.waitForSelector('[data-testid=free-text-0]');
+await page.fill('[data-testid=free-text-0]', 'Hoje tem');
+await page.fill('[data-testid=free-text-1]', 'FEIRA DA FRUTA');
+await page.fill('[data-testid=free-text-2]', 'tudo fresquinho');
+await page.click('[data-testid=free-line-0] [role=radio]:text-is("Pincel")');
+await page.click('[data-testid=free-line-0] [aria-label=Azul]');
+await page.click('[data-testid=free-line-2] [role=radio]:text-is("G")');
+const freeSvg = await page.$eval('[data-testid=sheet-preview] svg', (s) => s.outerHTML);
+ok(freeSvg.includes('Hoje tem') && freeSvg.includes('DodoMarker') && freeSvg.includes('#0B3570'), 'cartaz livre: texto, fonte e cor escolhidos');
+await shot(page, '06-cartaz-livre');
+const [ftab] = await Promise.all([ctx.waitForEvent('page'), page.click('[data-testid=btn-print]')]);
+await ftab.waitForSelector('svg text');
+ok((await ftab.content()).includes('FEIRA DA FRUTA'), 'cartaz livre: impressão');
+await ftab.close();
+await page.click('[data-testid=nav-preco]');
+await page.waitForSelector('[data-testid=input-name]');
+ok((await page.inputValue('[data-testid=input-name]')).length > 0, 'trocar de aba não perde o cartaz de preço');
 
 // 10) Persistência após recarregar (rascunho)
 await page.reload();

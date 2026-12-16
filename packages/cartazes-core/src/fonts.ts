@@ -1,14 +1,17 @@
 /** Fontes usadas pelo cartaz (embutidas no PDF e carregadas na pré-visualização). */
-export type FontRole = 'display' | 'body';
+export type FontRole = 'display' | 'body' | 'marker';
+export const FONT_ROLES: FontRole[] = ['display', 'body', 'marker'];
 
 export const FONT_FAMILIES: Record<FontRole, string> = {
   display: 'DodoDisplay',
   body: 'DodoBody',
+  marker: 'DodoMarker',
 };
 
 export const FONT_FILES: Record<FontRole, string> = {
   display: 'Anton-Regular.ttf',
   body: 'RobotoCondensed-Bold.ttf',
+  marker: 'PermanentMarker-Regular.ttf',
 };
 
 /** Conteúdo binário das fontes (TTF). */
