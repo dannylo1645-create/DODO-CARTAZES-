@@ -84,6 +84,7 @@ comercial-dodo/
 4. Título do cartaz: OFERTA, PROMOÇÃO, NOVIDADE ou SEM TÍTULO (`Headline` em `@dodo/types`; campo `offer` do cartaz e `headline` da folha).
    Sem título, o espaço é redistribuído (nome e preço crescem). Cada produto pode ter o seu título.
 5. Unidade não vem pré-escolhida (`unit: null`): o funcionário escolhe em cada produto. "UN" aparece como **UND**.
+5a. Tamanho do preço por produto (`priceSize`): Normal, Grande (padrão) ou Gigante; maior preço = título e nome menores (`priceSizeFactor` no template).
 5b. Título de cima pode ser escrito à mão (`headline: 'custom'` + `headlineCustom`), na folha ou por produto.
 5c. Aba **Cartaz livre**: `Poster.kind = 'free'` com `lines` (texto, fonte display/body/marker, cor, tamanho P/M/G).
 5d. **Salvos** (store `historico` do banco `dodo-cartazes`, nome antigo mantido) = SALVAR e NOVO. **Histórico** (banco `dodo-cartazes-impressos`) = cópia fiel automática

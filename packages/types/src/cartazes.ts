@@ -3,6 +3,9 @@ import type { Cents, Entity, UnitCode } from './common';
 /** Cor física do papel colocado na impressora. */
 export type PaperColor = 'white' | 'yellow';
 
+/** Tamanho do preço no cartaz. */
+export type PriceSize = 'normal' | 'large' | 'huge';
+
 /** Linhas de corte. */
 export type CutMode = 'middle' | 'all';
 
@@ -66,6 +69,8 @@ export interface Poster {
   /** Informação complementar opcional (ex.: "LEVE 3 PAGUE 2"). */
   complement?: string;
   offer: OfferMode;
+  /** Destaque do preço: quanto maior, mais o título e o nome encolhem. Padrão 'large'. */
+  priceSize?: PriceSize;
 }
 
 /** Uma folha A4 com um ou mais espaços (cartazes). */

@@ -31,6 +31,8 @@ export interface PosterTemplate {
     /** Altura extra permitida quando o nome ocupa duas linhas. */
     twoLineBoost: number;
   };
+  /** Fator aplicado à altura do título e do nome conforme o tamanho do preço escolhido. */
+  priceSizeFactor: { normal: number; large: number; huge: number };
   /** Proporções do preço em relação ao tamanho dos números inteiros. */
   price: { currencyScale: number; centsScale: number; unitScale: number; gapAfterCurrency: number; gapAfterInt: number; gapCentsUnit: number };
   /** Folga de segurança aplicada a todo texto para nunca encostar nas bordas. */
@@ -62,6 +64,7 @@ export const PROVISIONAL_TEMPLATE: PosterTemplate = {
     gap: 0.035,
     twoLineBoost: 1.35,
   },
+  priceSizeFactor: { normal: 1, large: 0.7, huge: 0.5 },
   price: { currencyScale: 0.27, centsScale: 0.42, unitScale: 0.2, gapAfterCurrency: 0.04, gapAfterInt: 0.03, gapCentsUnit: 0.07 },
   safety: 0.97,
 };

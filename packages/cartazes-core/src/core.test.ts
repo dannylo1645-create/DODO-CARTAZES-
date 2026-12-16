@@ -50,6 +50,7 @@ describe('diagramação', () => {
           format, offer,
           poster: {
             name, price: PRICES[i % PRICES.length], unit: UNITS[i % UNITS.length],
+            priceSize: (['normal', 'large', 'huge'] as const)[i % 3],
             customUnit: 'DÚZIA', complement: i % 3 === 0 ? 'LEVE 3 PAGUE 2 — VÁLIDO ATÉ DOMINGO' : undefined,
           },
         }),
@@ -99,6 +100,13 @@ describe('diagramação', () => {
     expect(biggest(false, '4')).toBeGreaterThan(biggest(true, '4'));
   });
 
+  it('tamanho do preço: normal < grande < gigante', () => {
+    const size = (priceSize: 'normal' | 'large' | 'huge') =>
+      layoutSheet(createSheet({ format: 'quarters', slots: [{ name: 'BISCOITO AMANTEIGADO CORAÇÃO', price: 499, unit: 'PCT', priceSize }] }), measurer)
+        .ops.find((o): o is TextOp => o.kind === 'text' && o.text === '4')!.size;
+    expect(size('large')).toBeGreaterThan(size('normal'));
+    expect(size('huge')).toBeGreaterThan(size('large'));
+  });
   it('nomes longos quebram em duas linhas', () => {
     const l = layoutSheet(createSheet({ format: 'full-portrait', slots: [{ name: 'QUEIJO MUÇARELA FATIADO', price: 3990 }] }), measurer);
     const nameLines = l.ops.filter((o): o is TextOp => o.kind === 'text' && /[A-Z]{3}/.test(o.text) && o.text !== 'OFERTA');

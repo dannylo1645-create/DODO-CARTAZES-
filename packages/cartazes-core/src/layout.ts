@@ -187,20 +187,22 @@ export function layoutPoster(
   p: Poster, headline: string | null, area: Rect, m: TextMeasurer, t: PosterTemplate,
   background: string | null = t.printYellow,
 ): DrawOp[] {
+  // Preço maior = título e nome mais baixos (o restante do espaço vai para o preço).
+  const k = p.price != null ? t.priceSizeFactor[p.priceSize ?? 'large'] : 1;
   const offer = headline !== null;
   const ops: DrawOp[] = background ? [{ kind: 'rect', ...area, fill: background }] : [];
   const pad = Math.min(area.w, area.h) * t.paddingRatio;
   const x = area.x + pad;
   const W = area.w - 2 * pad;
   const H = area.h - 2 * pad;
-  const gap = H * t.layout.gap;
+  const gap = H * t.layout.gap * k;
   const S = t.safety;
   let cursor = area.y + pad;
   let bottom = area.y + area.h - pad;
 
   // Título (OFERTA / PROMOÇÃO / NOVIDADE). Sem título o espaço é redistribuído.
   if (headline) {
-    const f = fitSingle(headline, 'display', W * S, H * t.layout.offerHeight * S, m);
+    const f = fitSingle(headline, 'display', W * S, H * t.layout.offerHeight * k * S, m);
     ops.push(...textBlock(f, 'display', x, W, cursor, t.colors.offer, m));
     cursor += blockHeight(f) + gap;
   }
@@ -222,8 +224,8 @@ export function layoutPoster(
   const content: DrawOp[] = [];
   if (name) {
     const avail = bottom - cursor;
-    const maxH = hasPrice ? H * (offer ? t.layout.nameMaxWithOffer : t.layout.nameMaxWithoutOffer) : avail;
-    const maxH2 = hasPrice ? maxH * t.layout.twoLineBoost : avail;
+    const maxH = hasPrice ? H * k * (offer ? t.layout.nameMaxWithOffer : t.layout.nameMaxWithoutOffer) : avail;
+    const maxH2 = hasPrice ? maxH * (1 + (t.layout.twoLineBoost - 1) * k) : avail;
     const f = fitName(name, W * S, Math.min(maxH, avail) * S, m, Math.min(maxH2, avail) * S);
     content.push(...textBlock(f, 'display', x, W, cursor, t.colors.name, m));
     cursor += blockHeight(f) + (hasPrice ? gap : 0);

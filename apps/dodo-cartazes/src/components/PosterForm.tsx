@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import type { Headline, OfferMode, Poster, UnitCode } from '@dodo/types';
+import type { Headline, OfferMode, Poster, PriceSize, UnitCode } from '@dodo/types';
 import { UNIT_CODES, UNIT_LABELS } from '@dodo/types';
 import { centsFromDigits, formatCents } from '@dodo/shared';
 import { emptyPoster } from '@dodo/cartazes-core';
@@ -47,6 +47,22 @@ export function PosterForm(props: {
           />
         </div>
       </label>
+
+      <div className="field">
+        <span>Tamanho do preço</span>
+        <Segmented<PriceSize>
+          label="Tamanho do preço"
+          size="sm"
+          className="price-size"
+          value={p.priceSize ?? 'large'}
+          onChange={(priceSize) => props.onChange({ priceSize })}
+          options={[
+            { value: 'normal', label: 'Normal' },
+            { value: 'large', label: 'Grande' },
+            { value: 'huge', label: 'Gigante' },
+          ]}
+        />
+      </div>
 
       <div className={`field ${p.unit == null ? 'needs-choice' : ''}`}>
         <span>
