@@ -70,6 +70,7 @@ comercial-dodo/
 - **Comandos para o futuro assistente Claude:** `packages/cartazes-core/src/commands.ts` (`buildSheet`, `CARTAZES_COMMANDS`).
 - **Impressão:** contrato em `packages/cartazes-core/src/print.ts`; provedores em `apps/dodo-cartazes/src/services/print/`
   (`browser.ts` ativo, `local-server.ts` stub desativado). Contrato HTTP futuro em `services/print-service/README.md`.
+- **Corretor de acentos:** `packages/shared/src/accents.ts` (lista de palavras; campo `SmartInput` no app).
 - **Histórico:** `apps/dodo-cartazes/src/services/history.ts` (IndexedDB `dodo-cartazes` / store `historico`).
 - **Interface:** `apps/dodo-cartazes/src/components/*`, estado em `src/state/editor.ts`, estilos em `src/styles.css`.
 

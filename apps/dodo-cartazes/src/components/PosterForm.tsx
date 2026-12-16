@@ -4,6 +4,7 @@ import { UNIT_CODES, UNIT_LABELS } from '@dodo/types';
 import { centsFromDigits, formatCents } from '@dodo/shared';
 import { emptyPoster } from '@dodo/cartazes-core';
 import { Segmented } from './Segmented';
+import { SmartInput } from './SmartInput';
 
 const HEADLINE_SHORT: Record<Headline, string> = { on: 'oferta', promo: 'promoção', new: 'novidade', off: 'sem título', custom: 'escrito' };
 
@@ -19,20 +20,18 @@ export function PosterForm(props: {
 
   return (
     <div className="poster-form">
-      <label className="field">
+      <div className="field">
         <span>Nome do produto</span>
-        <input
-          ref={nameRef}
-          data-testid="input-name"
+        <SmartInput
+          inputRef={nameRef}
+          testId="input-name"
           className="input-name"
           value={p.name}
           placeholder="EX.: TOMATE"
-          autoComplete="off"
-          autoCapitalize="characters"
-          spellCheck={false}
-          onChange={(e) => props.onChange({ name: e.target.value })}
+          upper
+          onChange={(name) => props.onChange({ name })}
         />
-      </label>
+      </div>
 
       <label className="field">
         <span>Preço</span>
@@ -80,19 +79,19 @@ export function PosterForm(props: {
         )}
       </div>
 
-      <label className="field">
+      <div className="field">
         <span>
           Informação complementar <small>(opcional)</small>
         </span>
-        <input
-          data-testid="input-complement"
+        <SmartInput
+          testId="input-complement"
           value={p.complement ?? ''}
           placeholder="EX.: LEVE 3 PAGUE 2"
           maxLength={60}
-          autoComplete="off"
-          onChange={(e) => props.onChange({ complement: e.target.value.toLocaleUpperCase('pt-BR') })}
+          upper
+          onChange={(complement) => props.onChange({ complement })}
         />
-      </label>
+      </div>
 
       <div className="field">
         <span>Título deste produto</span>
@@ -112,13 +111,14 @@ export function PosterForm(props: {
           ]}
         />
         {p.offer === 'custom' && (
-          <input
+          <SmartInput
             className="custom-unit"
-            data-testid="input-poster-headline"
+            testId="input-poster-headline"
             value={p.headlineCustom ?? ''}
             placeholder="Escreva o título deste produto"
             maxLength={30}
-            onChange={(e) => props.onChange({ headlineCustom: e.target.value.toLocaleUpperCase('pt-BR') })}
+            upper
+            onChange={(headlineCustom) => props.onChange({ headlineCustom })}
           />
         )}
       </div>

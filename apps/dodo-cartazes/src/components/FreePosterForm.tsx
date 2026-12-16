@@ -1,5 +1,6 @@
 import type { FreeLine, Poster, PosterFont } from '@dodo/types';
 import { DEFAULT_FREE_LINES, emptyFreePoster } from '@dodo/cartazes-core';
+import { SmartInput } from './SmartInput';
 
 export const FREE_FONTS: { value: PosterFont; label: string; family: string }[] = [
   { value: 'display', label: 'Grossa', family: 'DodoDisplay' },
@@ -47,13 +48,13 @@ export function FreePosterForm(props: { poster: Poster | null; onChange: (patch:
               </button>
             )}
           </div>
-          <input
+          <SmartInput
             className="free-text"
-            data-testid={`free-text-${i}`}
+            testId={`free-text-${i}`}
             value={l.text}
             placeholder="Digite o texto"
             style={{ fontFamily: FREE_FONTS.find((f) => f.value === l.font)?.family, color: l.color }}
-            onChange={(e) => set(i, { text: e.target.value })}
+            onChange={(text) => set(i, { text })}
           />
           <div className="free-opts">
             <div className="mini-group" role="radiogroup" aria-label="Fonte">

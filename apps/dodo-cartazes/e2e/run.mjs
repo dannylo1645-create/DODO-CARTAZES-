@@ -39,6 +39,15 @@ await page.fill('[data-testid=input-price]', '2590');
 ok((await page.inputValue('[data-testid=input-price]')) === '25,90', 'máscara: 2590 → 25,90');
 await page.fill('[data-testid=input-price]', '499');
 ok((await page.inputValue('[data-testid=input-name]')) === 'TOMATE', 'nome convertido para maiúsculas');
+await page.fill('[data-testid=input-name]', 'feijao carioca');
+await page.click('[data-testid=input-name-suggest] button:text-is("FEIJÃO")');
+ok((await page.inputValue('[data-testid=input-name]')) === 'FEIJÃO CARIOCA', 'sugestão de acento (FEIJAO → FEIJÃO)');
+await page.fill('[data-testid=input-name]', 'MA');
+await page.focus('[data-testid=input-name]');
+await page.click('.keys button:text-is("Ç")');
+await page.click('.keys button:text-is("Ã")');
+ok((await page.inputValue('[data-testid=input-name]')) === 'MAÇÃ', 'teclas rápidas de acento');
+await page.fill('[data-testid=input-name]', 'tomate');
 let texts = await printTexts();
 ok(texts.includes('OFERTA') && texts.includes('TOMATE') && texts.includes('4') && texts.includes(',99'), 'pré-visualização em tempo real');
 

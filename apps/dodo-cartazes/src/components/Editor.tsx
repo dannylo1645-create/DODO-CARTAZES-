@@ -13,6 +13,7 @@ import { PosterForm } from './PosterForm';
 import { FreePosterForm } from './FreePosterForm';
 import { Preview } from './Preview';
 import { Segmented } from './Segmented';
+import { SmartInput } from './SmartInput';
 import { useToast } from './Toast';
 
 /** Formato padrão para uma quantidade de produtos, mantendo a orientação atual da folha. */
@@ -152,14 +153,14 @@ export function Editor(props: {
               options={HEADLINE_OPTIONS}
             />
             <div className="headline-custom">
-              <input
-                data-testid="input-headline"
+              <SmartInput
+                testId="input-headline"
                 className={sheetHeadline(sheet) === 'custom' ? 'on' : ''}
                 value={customTitle}
                 placeholder="Ou escreva outro título (ex.: SÓ HOJE)"
                 maxLength={30}
-                onChange={(e) => {
-                  const v = e.target.value.toLocaleUpperCase('pt-BR');
+                upper
+                onChange={(v) => {
                   setCustomTitle(v);
                   dispatch(v.trim() ? { type: 'headline', headline: 'custom', custom: v } : { type: 'headline', headline: 'on', custom: '' });
                 }}
