@@ -233,6 +233,13 @@ await page.click('.count-switch [role=radio]:text-is("1 produto")');
 await page.click('text=A4 vertical');
 await page.click('[data-testid=btn-new]');
 ok(!(await printTexts()).includes('BATATA'), 'NOVO começa um cartaz em branco');
+await page.fill('[data-testid=input-name]', 'feijão');
+await page.click('.count-switch [role=radio]:text-is("4 produtos")');
+await page.click('text=PAPEL AMARELO');
+await page.click('[data-testid=btn-new-top]');
+ok((await page.$$('[data-testid^=slot-]')).length === 1 && (await page.inputValue('[data-testid=input-name]')) === ''
+  && (await page.getAttribute('.paper-switch [aria-checked=true]', 'aria-label') ?? (await page.textContent('.paper-switch [aria-checked=true]'))).includes('BRANCO'),
+  'NOVO CARTAZ (no topo) começa do zero: 1 produto, papel branco, em branco');
 await page.fill('[data-testid=input-name]', 'maçã gala');
 await page.fill('[data-testid=input-price]', '899');
 await page.click('[data-testid=btn-save]');
@@ -241,7 +248,7 @@ await page.waitForSelector('[data-testid=history-card]');
 ok((await page.$$('[data-testid=history-card]')).length === 2, 'histórico automático: PDF e impressão registrados');
 await page.click('[data-testid=nav-salvos]');
 await page.waitForSelector('[data-testid=history-card]');
-ok((await page.$$('[data-testid=history-card]')).length === 2, 'salvos com 2 folhas');
+ok((await page.$$('[data-testid=history-card]')).length === 3, 'salvos com 3 folhas (NOVO guarda o anterior)');
 await page.fill('[data-testid=history-search]', 'maca');
 ok((await page.$$('[data-testid=history-card]')).length === 1, 'pesquisa sem acento ("maca" encontra MAÇÃ)');
 await page.click('[data-testid=history-edit-price]');

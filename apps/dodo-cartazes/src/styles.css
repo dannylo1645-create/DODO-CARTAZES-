@@ -483,3 +483,13 @@
 }
 .burst-ico.yellow { background: #ffe100; outline: 0; box-shadow: inset 0 0 0 2px #d7101b; }
 .burst-ico.red { background: #d7101b; }
+
+.new-top {
+  border: 2px solid var(--accent-strong); background: var(--accent); color: var(--dodo-blue-900);
+  font-weight: 900; font-size: 15px; letter-spacing: .02em; border-radius: 8px; padding: 7px 16px; cursor: pointer; white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(8,37,77,.15);
+}
+.new-top:hover { filter: brightness(1.04); }
+.preview-toolbar .preview-info { flex: 1; text-align: center; }
+@media (max-width: 1400px) and (min-width: 900px) { .preview-toolbar .preview-info { display: none; } .preview-toolbar { justify-content: space-between; } }
+@media (max-width: 560px) { .new-top { font-size: 13px; padding: 6px 10px; } .zoom-btn { font-size: 12.5px; padding: 6px 8px; } .preview-toolbar .preview-info { display: none; } }

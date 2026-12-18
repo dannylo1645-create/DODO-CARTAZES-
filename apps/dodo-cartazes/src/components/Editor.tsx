@@ -244,12 +244,15 @@ export function Editor(props: {
 
       <section className="preview-area" aria-label="Pré-visualização">
         <div className="preview-toolbar">
+          <button type="button" className="new-top" data-testid="btn-new-top" onClick={onNew} title="Guarda o cartaz atual em Salvos e começa um novo do zero">
+            ＋ NOVO CARTAZ
+          </button>
           <span className="preview-info">
             A4 {fmt.orientation === 'landscape' ? 'horizontal' : 'vertical'}{fmt.group !== 'full' && ` · ${fmt.label}`}
             {swapFrom != null && <b className="swap-tip"> · Toque no espaço de destino</b>}
           </span>
           <button type="button" className="zoom-btn" data-testid="btn-zoom" onClick={() => setZoom(true)}>
-            🔍 Ampliar para conferir
+            🔍 Ampliar
           </button>
         </div>
         <div className="preview-stage">

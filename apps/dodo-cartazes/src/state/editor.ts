@@ -117,6 +117,7 @@ export function editorReducer(state: EditorState, a: EditorAction): EditorState 
       return { ...state, sheet: state.sameForAll && multi ? repeatInAll(next, state.selected) : next };
     }
     case 'newSheet':
-      return { ...state, sheet: blankSheet(state.kind, sheet), selected: 0, swapFrom: null };
+      // Começa do zero: 1 produto, A4 horizontal, papel branco, OFERTA (padrões de fábrica).
+      return { ...state, sheet: blankSheet(state.kind), selected: 0, swapFrom: null, sameForAll: false };
   }
 }
