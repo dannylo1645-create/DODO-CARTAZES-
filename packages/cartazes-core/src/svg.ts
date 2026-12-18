@@ -24,6 +24,8 @@ export function opToSvg(op: DrawOp): string {
       return `<text x="${n(op.x)}" y="${n(op.y)}" font-family="${FONT_FAMILIES[op.font]}" font-size="${n(op.size)}" fill="${op.fill}">${esc(op.text)}</text>`;
     case 'line':
       return `<line x1="${n(op.x1)}" y1="${n(op.y1)}" x2="${n(op.x2)}" y2="${n(op.y2)}" stroke="${op.stroke}" stroke-width="${n(op.width)}" stroke-dasharray="${op.dash.join(' ')}"/>`;
+    case 'poly':
+      return `<polygon points="${op.points.map(([x, y]) => `${n(x)},${n(y)}`).join(' ')}" fill="${op.fill}" stroke="${op.stroke}" stroke-width="${n(op.width)}" stroke-linejoin="round"/>`;
   }
 }
 

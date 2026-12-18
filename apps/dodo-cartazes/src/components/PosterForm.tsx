@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import type { Headline, OfferMode, Poster, UnitCode } from '@dodo/types';
+import type { Headline, OfferMode, Poster, PriceBurst, UnitCode } from '@dodo/types';
 import { UNIT_CODES, UNIT_LABELS } from '@dodo/types';
 import { centsFromDigits, formatCents } from '@dodo/shared';
 import { emptyPoster } from '@dodo/cartazes-core';
@@ -60,6 +60,22 @@ export function PosterForm(props: {
           />
         </div>
       </label>
+
+      <div className="field f-burst">
+        <span>Explosão no preço</span>
+        <Segmented<PriceBurst>
+          label="Explosão no preço"
+          size="sm"
+          className="burst-switch"
+          value={p.burst ?? 'off'}
+          onChange={(burst) => props.onChange({ burst })}
+          options={[
+            { value: 'off', label: 'Sem' },
+            { value: 'yellow', label: <><i className="burst-ico yellow" />Amarela</> },
+            { value: 'red', label: <><i className="burst-ico red" />Vermelha</> },
+          ]}
+        />
+      </div>
 
       <div className="size-hint" data-testid="size-hint">
         <span>

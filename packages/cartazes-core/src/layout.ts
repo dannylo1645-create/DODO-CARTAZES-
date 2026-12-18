@@ -12,7 +12,8 @@ import { PROVISIONAL_TEMPLATE } from './template';
 export type DrawOp =
   | { kind: 'rect'; x: number; y: number; w: number; h: number; fill: string }
   | { kind: 'text'; x: number; y: number; text: string; font: FontRole; size: number; fill: string; width: number; part?: PosterPart }
-  | { kind: 'line'; x1: number; y1: number; x2: number; y2: number; stroke: string; width: number; dash: number[] };
+  | { kind: 'line'; x1: number; y1: number; x2: number; y2: number; stroke: string; width: number; dash: number[] }
+  | { kind: 'poly'; points: [number, number][]; fill: string; stroke: string; width: number; part?: PosterPart };
 
 export interface SlotLayout {
   index: number;
@@ -266,19 +267,63 @@ export function layoutPoster(
     cursor += blockHeight(f) + (hasPrice ? gap : 0);
   }
   if (hasPrice) {
-    const price = layoutPrice(p, { x, y: cursor, w: W, h: bottom - cursor }, m, t, priceShrink);
-    content.push(...price.ops);
-    cursor += price.height;
+    const burst = p.burst && p.burst !== 'off' ? t.burst[p.burst] : null;
+    if (burst) {
+      // Preço menor, dentro de uma explosão que ocupa o espaço do preço.
+      const boxH = bottom - cursor;
+      const price = layoutPrice(p, { x: x + (W * (1 - BURST_INNER)) / 2, y: 0, w: W * BURST_INNER, h: boxH * BURST_INNER }, m, t, priceShrink, burst);
+      const texts = price.ops.filter((o): o is Extract<DrawOp, { kind: 'text' }> => o.kind === 'text');
+      if (texts.length) {
+        const bx1 = Math.min(...texts.map((o) => o.x));
+        const bx2 = Math.max(...texts.map((o) => o.x + o.width));
+        const rx = Math.min(W / 2, (bx2 - bx1) / 2 / BURST_INNER);
+        const ry = Math.min(boxH / 2, price.height / 2 / BURST_INNER);
+        const cx = x + W / 2;
+        const cy = cursor + ry;
+        const dx = cx - (bx1 + bx2) / 2;
+        const dyp = cy - price.height / 2;
+        for (const o of texts) { o.x += dx; o.y += dyp; }
+        content.push(burstShape(cx, cy, rx, ry, burst.fill, burst.stroke, Math.min(rx, ry) * 0.04), ...texts);
+        cursor += 2 * ry;
+      }
+    } else {
+      const price = layoutPrice(p, { x, y: cursor, w: W, h: bottom - cursor }, m, t, priceShrink);
+      content.push(...price.ops);
+      cursor += price.height;
+    }
   }
   const slack = Math.max(0, bottom - cursor);
   const dy = slack / 2;
-  for (const op of content) if (op.kind === 'text') op.y += dy;
+  for (const op of content) {
+    if (op.kind === 'text') op.y += dy;
+    else if (op.kind === 'poly') op.points = op.points.map(([px, py]) => [px, py + dy]);
+  }
   ops.push(...content);
   return ops;
 }
 
+/** Fração da explosão ocupada pelo preço (o resto são as pontas). */
+const BURST_INNER = 0.56;
+const BURST_SPIKES = 18;
+
+/** Explosão de oferta: estrela com pontas levemente irregulares, em volta de uma elipse. */
+function burstShape(cx: number, cy: number, rx: number, ry: number, fill: string, stroke: string, width: number): DrawOp {
+  const points: [number, number][] = [];
+  const n = BURST_SPIKES * 2;
+  for (let i = 0; i < n; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI * 2) / n;
+    // pontas alternam comprimento (1 e 0.92); vales em 0.84 — o preço cabe na elipse interna
+    const r = i % 2 === 0 ? (i % 4 === 0 ? 1 : 0.92) : 0.84;
+    points.push([cx + Math.cos(a) * rx * r, cy + Math.sin(a) * ry * r]);
+  }
+  return { kind: 'poly', points, fill, stroke, width, part: 'price' };
+}
+
 /** Preço: R$ pequeno, inteiros grandes, centavos menores e unidade abaixo dos centavos. */
-function layoutPrice(p: Poster, box: Rect, m: TextMeasurer, t: PosterTemplate, shrink = 1): { ops: DrawOp[]; height: number } {
+function layoutPrice(
+  p: Poster, box: Rect, m: TextMeasurer, t: PosterTemplate, shrink = 1,
+  colors: { price: string; unit: string } = t.colors,
+): { ops: DrawOp[]; height: number } {
   if (box.h <= 0 || box.w <= 0) return { ops: [], height: 0 };
   const pr = t.price;
   const { reais, cents } = splitCents(p.price!);
@@ -318,15 +363,15 @@ function layoutPrice(p: Poster, box: Rect, m: TextMeasurer, t: PosterTemplate, s
     ops.push({ kind: 'text', x: xx, y: yy, text: txt, font, size, fill, width: m.width(txt, font) * size, part: 'price' });
 
   // R$ alinhado ao topo dos números
-  text('R$', 'display', left, top + eCur.top * pr.currencyScale * s, pr.currencyScale * s, t.colors.price);
+  text('R$', 'display', left, top + eCur.top * pr.currencyScale * s, pr.currencyScale * s, colors.price);
   const xInt = left + (wCur + pr.gapAfterCurrency) * s;
-  text(reais, 'display', xInt, intBase, s, t.colors.price);
+  text(reais, 'display', xInt, intBase, s, colors.price);
   const xRight = xInt + (wInt + pr.gapAfterInt) * s;
   const centsBase = top + centsTop * s;
-  text(centsTxt, 'display', xRight + (wRight - wCents) * s / 2, centsBase, pr.centsScale * s, t.colors.price);
+  text(centsTxt, 'display', xRight + (wRight - wCents) * s / 2, centsBase, pr.centsScale * s, colors.price);
   if (unit) {
     const unitBase = centsBase + (centsBottom + pr.gapCentsUnit + eUnit.top * pr.unitScale) * s;
-    text(unit, 'body', xRight + (wRight - wUnit) * s / 2, unitBase, pr.unitScale * s, t.colors.unit);
+    text(unit, 'body', xRight + (wRight - wUnit) * s / 2, unitBase, pr.unitScale * s, colors.unit);
   }
   return { ops, height: groupH };
 }

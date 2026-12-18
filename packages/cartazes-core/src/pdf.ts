@@ -24,6 +24,14 @@ export function createPdf(layout: SheetLayout, fonts: FontData, title = 'Cartaz 
       doc.setFontSize(op.size * MM_TO_PT);
       doc.setTextColor(op.fill);
       doc.text(op.text, op.x, op.y, { baseline: 'alphabetic' });
+    } else if (op.kind === 'poly') {
+      const [x0, y0] = op.points[0];
+      const deltas = op.points.slice(1).map(([x, y], i) => [x - op.points[i][0], y - op.points[i][1]]);
+      doc.setFillColor(op.fill);
+      doc.setDrawColor(op.stroke);
+      doc.setLineWidth(op.width);
+      doc.setLineJoin('round');
+      doc.lines(deltas, x0, y0, [1, 1], 'FD', true);
     } else {
       doc.setDrawColor(op.stroke);
       doc.setLineWidth(op.width);

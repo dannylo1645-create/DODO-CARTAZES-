@@ -8,6 +8,8 @@ export type PosterPart = 'headline' | 'name' | 'price' | 'complement';
 
 /** Tamanho do preço no cartaz. */
 export type PriceSize = 'normal' | 'large' | 'huge';
+/** Explosão (estrela de oferta) atrás do preço. */
+export type PriceBurst = 'off' | 'yellow' | 'red';
 
 /** Linhas de corte. */
 export type CutMode = 'middle' | 'all';
@@ -74,6 +76,8 @@ export interface Poster {
   offer: OfferMode;
   /** Destaque do preço: quanto maior, mais o título e o nome encolhem. Padrão 'large'. */
   priceSize?: PriceSize;
+  /** Preço dentro de uma explosão colorida. Padrão: sem explosão. */
+  burst?: PriceBurst;
   /** Ajuste fino de tamanho por parte (1 = padrão; 0,5 a 2). Botões + e − na prévia. */
   scale?: Partial<Record<PosterPart, number>>;
 }

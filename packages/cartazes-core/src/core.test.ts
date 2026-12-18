@@ -186,9 +186,44 @@ describe('diagramação', () => {
     expect(off.ops.filter((o) => o.kind === 'line').length).toBe(0);
   });
 
+  it('explosão do preço: estrela colorida atrás do preço, dentro do cartaz', () => {
+    for (const format of ['full-landscape', 'full-portrait', 'half-side-by-side', 'quarters', 'quarters-portrait'] as const)
+      for (const burst of ['yellow', 'red'] as const) {
+        const sheet = createSheet({ format, slots: [{ name: 'BISCOITO AMANTEIGADO CORAÇÃO', price: 1299, unit: 'PCT', complement: 'LEVE 3', burst }] });
+        const l = layoutSheet(sheet, measurer);
+        const poly = l.ops.find((o) => o.kind === 'poly');
+        expect(poly && poly.kind === 'poly').toBeTruthy();
+        if (poly?.kind !== 'poly') continue;
+        expect(poly.fill).toBe(burst === 'yellow' ? '#FFE100' : '#D7101B');
+        const a = l.slots[0].area;
+        for (const [x, y] of poly.points) {
+          expect(x).toBeGreaterThanOrEqual(a.x - 0.01); expect(x).toBeLessThanOrEqual(a.x + a.w + 0.01);
+          expect(y).toBeGreaterThanOrEqual(a.y - 0.01); expect(y).toBeLessThanOrEqual(a.y + a.h + 0.01);
+        }
+        // explosão desenhada antes (atrás) do preço, e não cobre o nome
+        const idx = l.ops.indexOf(poly);
+        const priceOps = l.ops.filter((o): o is TextOp => o.kind === 'text' && o.part === 'price');
+        expect(priceOps.every((o) => l.ops.indexOf(o) > idx)).toBe(true);
+        if (burst === 'red') expect(priceOps.find((o) => o.text === '12')!.fill).toBe('#FFFFFF');
+        const name = l.slots[0].parts.find((b) => b.part === 'name')!;
+        const top = Math.min(...poly.points.map(([, y]) => y));
+        expect(top).toBeGreaterThanOrEqual(name.y + name.h - 0.5);
+        // o preço fica dentro da elipse interna da estrela
+        const cx = (Math.min(...poly.points.map(([x]) => x)) + Math.max(...poly.points.map(([x]) => x))) / 2;
+        const cy = (top + Math.max(...poly.points.map(([, y]) => y))) / 2;
+        const rx = (Math.max(...poly.points.map(([x]) => x)) - cx), ry = Math.max(...poly.points.map(([, y]) => y)) - cy;
+        const pb = l.slots[0].parts.find((b) => b.part === 'price')!;
+        for (const [px, py] of [[pb.x, pb.y], [pb.x + pb.w, pb.y], [pb.x, pb.y + pb.h], [pb.x + pb.w, pb.y + pb.h]])
+          expect(((px - cx) / (rx * 0.84)) ** 2 + ((py - cy) / (ry * 0.84)) ** 2).toBeLessThanOrEqual(1.05);
+      }
+    const pdf = engine.pdfBytes(createSheet({ format: 'quarters', slots: [{ name: 'X', price: 100, burst: 'yellow' }] }));
+    expect(pdf.byteLength).toBeGreaterThan(1000);
+    expect(engine.svg(createSheet({ slots: [{ name: 'X', price: 100, burst: 'red' }] }))).toContain('<polygon');
+  });
+
   it('meia folha superior imprime só a metade de cima', () => {
     const l = layoutSheet(createSheet({ format: 'half-top', slots: [{ name: 'OVO', price: 1599 }] }), measurer);
-    for (const op of l.ops) if (op.kind !== 'line') expect(op.y).toBeLessThan(148.5);
+    for (const op of l.ops) if (op.kind !== 'line' && op.kind !== 'poly') expect(op.y).toBeLessThan(148.5);
   });
 
   it('papel branco imprime cartaz sem fundo; papel amarelo imprime o amarelo', () => {

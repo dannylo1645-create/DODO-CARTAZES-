@@ -116,6 +116,14 @@ ok((await printTexts()).includes('SÓ HOJE'), 'título escrito à mão no topo')
 await page.fill('[data-testid=input-headline]', '');
 ok((await printTexts()).includes('OFERTA'), 'apagar o título escrito volta para OFERTA');
 
+// Explosão no preço
+await page.click('.burst-switch [role=radio]:has-text("Amarela")');
+ok(await page.$eval('[data-testid=sheet-preview] svg', (s) => s.querySelector('polygon')?.getAttribute('fill') === '#FFE100'), 'explosão amarela no preço');
+await page.click('.burst-switch [role=radio]:has-text("Vermelha")');
+ok(await page.$eval('[data-testid=sheet-preview] svg', (s) => s.querySelector('polygon')?.getAttribute('fill') === '#D7101B'), 'explosão vermelha no preço');
+await page.click('.burst-switch [role=radio]:has-text("Sem")');
+ok(await page.$eval('[data-testid=sheet-preview] svg', (s) => !s.querySelector('polygon')), 'sem explosão');
+
 // 3) Papel amarelo muda só a pré-visualização
 await page.click('text=PAPEL AMARELO');
 const paperFill = await page.$eval('[data-testid=sheet-preview] svg rect', (r) => r.getAttribute('fill'));

@@ -15,6 +15,8 @@ export interface PosterTemplate {
   /** Cores usadas apenas na pré-visualização para representar o papel físico. */
   paperPreview: { white: string; yellow: string };
   colors: { offer: string; name: string; price: string; unit: string; complement: string; cutLine: string };
+  /** Cores da explosão do preço (fundo, contorno, preço e unidade). */
+  burst: Record<'yellow' | 'red', { fill: string; stroke: string; price: string; unit: string }>;
   /** Margem mínima da impressora nas bordas da folha (mm). */
   printerMarginMm: number;
   /** Afastamento de cada cartaz em relação à linha de corte interna (mm). */
@@ -52,6 +54,10 @@ export const PROVISIONAL_TEMPLATE: PosterTemplate = {
     unit: '#111111',
     complement: '#111111',
     cutLine: '#8A8A8A',
+  },
+  burst: {
+    yellow: { fill: '#FFE100', stroke: '#D7101B', price: '#D7101B', unit: '#111111' },
+    red: { fill: '#D7101B', stroke: '#8E0A12', price: '#FFFFFF', unit: '#FFFFFF' },
   },
   printerMarginMm: 5,
   gutterMm: 3,
