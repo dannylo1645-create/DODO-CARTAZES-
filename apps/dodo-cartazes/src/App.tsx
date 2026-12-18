@@ -5,6 +5,7 @@ import type { Sheet } from '@dodo/types';
 import { loadFonts } from './services/fonts';
 import { Editor } from './components/Editor';
 import { HistoryView } from './components/HistoryView';
+import { InstallButton } from './components/InstallButton';
 import { Logo } from './components/Logo';
 import { ToastProvider } from './components/Toast';
 import { loadDraft } from './services/draft';
@@ -51,6 +52,7 @@ export function App() {
               <span>Comercial Dodó</span>
             </div>
           </div>
+          <InstallButton />
           <nav className="tabs" role="tablist">
             {TABS.map((t) => (
               <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'active' : ''} onClick={() => setTab(t.id)} data-testid={`nav-${t.id}`}>
