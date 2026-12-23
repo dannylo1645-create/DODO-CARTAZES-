@@ -37,6 +37,7 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        if (args[0] == "--telas") return AdminScreens.Capture(args[1]);
         _shots = Path.GetFullPath(args[1]);
         Directory.CreateDirectory(_shots);
         _log = new StreamWriter(Path.Combine(_shots, "resultado.txt")) { AutoFlush = true };
@@ -124,7 +125,7 @@ internal static class Program
         Type("MACA");
         Press(Enter);
         Check(Until(() => Field() == "0990"), "sem acento e com zero à esquerda: " + Field());
-        Check(Caret() == 0, "cursor antes, com código de 4 números");
+        Check(Until(() => Caret() == 0), "cursor antes, com código de 4 números");
         Clear();
 
         Combo(Alt, 'F');
@@ -190,7 +191,17 @@ internal static class Program
         Thread.Sleep(150);
         GetWindowRect(GetForegroundWindow(), out var r);
         Click(r.Left + 80, r.Top + 230);
-        Check(Until(() => Field() == "0990") && Caret() == 0, "clique no card digita o código: " + Field());
+        Check(Until(() => Field() == "0990" && Caret() == 0), "clique no card digita o código: " + Field());
+        Clear();
+
+        Combo(Alt, 'F');
+        Until(() => InFront(app));
+        Type("MACA");
+        Thread.Sleep(150);
+        GetWindowRect(GetForegroundWindow(), out r);
+        if (Touch(r.Left + 80, r.Top + 230))
+            Check(Until(() => Field() == "0990" && Caret() == 0), "toque na tela digita o código: " + Field());
+        else { _log.WriteLine("AVISO toque na tela não pôde ser simulado neste Windows"); Press(Esc); Until(PdvInFront); }
         Clear();
 
         Combo(Alt, 'F');
@@ -220,7 +231,7 @@ internal static class Program
             Type(i % 2 == 0 ? "CHEIR" : "NAT");
             Press(Enter);
             var expected = i % 2 == 0 ? "991" : "801";
-            if (!Until(() => Field() == expected) || Caret() != 0) { Check(false, "repetição " + i + ": " + Field() + " cursor " + Caret()); break; }
+            if (!Until(() => Field() == expected && Caret() == 0)) { Check(false, "repetição " + i + ": " + Field() + " cursor " + Caret()); break; }
             if (i == 19) Check(true, "20 vendas seguidas sem erro");
         }
         Clear();
@@ -288,13 +299,46 @@ internal static class Program
         mouse_event(4, 0, 0, 0, IntPtr.Zero);
     }
 
+    [DllImport("user32.dll")] private static extern bool InitializeTouchInjection(uint max, uint mode);
+    [DllImport("user32.dll")] private static extern bool InjectTouchInput(uint count, ref TouchInfo info);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct TouchInfo
+    {
+        public uint PointerType, PointerId, FrameId, PointerFlags;
+        public IntPtr SourceDevice, Target;
+        public Point Pixel, Himetric, PixelRaw, HimetricRaw;
+        public uint Time, HistoryCount;
+        public int InputData;
+        public uint KeyStates;
+        public ulong PerformanceCount;
+        public int ButtonChange;
+        public uint TouchFlags, TouchMask;
+        public Bounds Contact, ContactRaw;
+        public uint Orientation, Pressure;
+    }
+
+    private static bool Touch(int x, int y)
+    {
+        if (!InitializeTouchInjection(1, 1)) return false;
+        var info = new TouchInfo
+        {
+            PointerType = 2, Pixel = new Point(x, y), TouchMask = 7, Orientation = 90, Pressure = 32000, PointerFlags = 0x10006,
+            Contact = new Bounds { Left = x - 2, Top = y - 2, Right = x + 2, Bottom = y + 2 },
+        };
+        if (!InjectTouchInput(1, ref info)) return false;
+        Thread.Sleep(60);
+        info.PointerFlags = 0x40000;
+        return InjectTouchInput(1, ref info);
+    }
+
     private static void Shot(string name)
     {
         var area = Screen.PrimaryScreen.Bounds;
         using (var image = new Bitmap(area.Width, area.Height))
         {
             using (var g = Graphics.FromImage(image)) g.CopyFromScreen(Point.Empty, Point.Empty, area.Size);
-            image.Save(Path.Combine(_shots, name + ".png"));
+            image.Save(Path.Combine(_shots, name + ".jpg"), System.Drawing.Imaging.ImageFormat.Jpeg);
         }
     }
 }

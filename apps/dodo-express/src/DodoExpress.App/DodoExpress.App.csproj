@@ -17,6 +17,8 @@
     <Reference Include="PresentationCore" />
     <Reference Include="WindowsBase" />
     <Reference Include="System.Xaml" />
+    <!-- O teste ponta a ponta abre as telas da administração -->
+    <InternalsVisibleTo Include="PdvSimulado" />
     <ProjectReference Include="../DodoExpress.Core/DodoExpress.Core.csproj" />
   </ItemGroup>
 </Project>

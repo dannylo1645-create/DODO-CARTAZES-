@@ -27,8 +27,15 @@ jobs:
           $p = Start-Process -PassThru -Wait tests/PdvSimulado/bin/Release/net462/PdvSimulado.exe -ArgumentList "src/DodoExpress.App/bin/Release/net462/DodoExpress.exe","saida/telas"
           Get-Content saida/telas/resultado.txt -Encoding utf8
           exit $p.ExitCode
+      - name: Telas da administração
+        if: always()
+        run: Start-Process -Wait tests/PdvSimulado/bin/Release/net462/PdvSimulado.exe -ArgumentList "--telas","saida/telas"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: telas
           path: apps/dodo-express/saida/telas
+      # As telas (produtos fictícios) também vão para o registro, em base64.
+      - name: Telas no registro
+        if: always()
+        run: Get-ChildItem saida/telas/*.jpg | ForEach-Object { "TELA $($_.Name) " + [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName)) }
