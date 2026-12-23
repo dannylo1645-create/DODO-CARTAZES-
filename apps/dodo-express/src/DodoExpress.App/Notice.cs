@@ -6,7 +6,7 @@ namespace DodoExpress.App
     /// <summary>Aviso que aparece por alguns segundos sem tirar o foco do PDV.</summary>
     internal sealed class Notice : Form
     {
-        private readonly Timer _timer = new Timer { Interval = 8000 };
+        private readonly Timer _timer = new Timer { Interval = 15000 };
 
         private Notice(string title, string text)
         {
@@ -16,7 +16,7 @@ namespace DodoExpress.App
             StartPosition = FormStartPosition.Manual;
             BackColor = Theme.Ink;
             Padding = new Padding(Theme.Px(16));
-            Size = new Size(Theme.Px(440), Theme.Px(140));
+            Size = new Size(Theme.Px(480), Theme.Px(200));
             var area = Screen.PrimaryScreen.WorkingArea;
             Location = new Point(area.Right - Width - Theme.Px(16), area.Bottom - Height - Theme.Px(16));
             var body = new Label { Dock = DockStyle.Fill, Text = text, ForeColor = Color.White, Font = Theme.Font(10.5f), UseMnemonic = false };

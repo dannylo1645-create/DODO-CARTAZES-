@@ -45,7 +45,7 @@ jobs:
           function Fechar { Stop-Process -Name DodoExpress -Force -ErrorAction SilentlyContinue; Start-Sleep 1 }
           # Abre como o usuário comum abriria (sem o "Executar como administrador").
           function AbrirComum($exe, $argumentos) {
-            runas /trustlevel:0x20000 "\"$exe\" $argumentos" | Out-Null; Start-Sleep 5
+            runas /trustlevel:0x20000 ('"' + $exe + '" ' + $argumentos).Trim() | Write-Host; Start-Sleep 5
           }
           function Pdv($esperado, $caso) {
             $p = Start-Process -PassThru -Wait $pdv -ArgumentList "--instalado","saida/telas",$esperado
