@@ -30,10 +30,15 @@ apagar o cadastro; desinstalar também não apaga.
 | o cursor não volta para antes do código | Voltar o cursor: Tecla Home |
 | Alt + F ou Alt + C já faz algo no PDV | troque o atalho |
 
-## Backup e outros caixas
+## Outros caixas
 
-Administração > Backup > **Salvar catálogo** gera um `.zip` com produtos e fotos. No outro computador, **Abrir catálogo**.
-Antes de trocar, o catálogo atual vai para a pasta `backups`. Cada computador tem o seu catálogo: alterações não passam sozinhas.
+O instalador do mercado leva um `rede.json` com o nome do **computador principal** e a senha do mercado. Instale o mesmo arquivo em todos.
+- **No principal:** mude produtos, códigos e fotos na administração; os caixas recebem em cerca de um minuto. Para atualizar o programa em
+  todos, instale a versão nova só nele. A aba **Outros caixas** mostra quem está em dia.
+- **Nos outros:** o cadastro é trocado pelo do principal (com cópia em `backups` se alguém mexeu ali). A versão nova entra depois de
+  5 minutos sem uso, ou em Outros caixas > Atualizar agora. Principal desligado ou rede fora: o caixa segue com o que tem.
+
+**Backup:** Administração > Backup > **Salvar catálogo** gera um `.zip` com produtos e fotos; **Abrir catálogo** restaura.
 
 ## Código
 
@@ -52,22 +57,25 @@ Antes de trocar, o catálogo atual vai para a pasta `backups`. Cada computador t
 - **Dados** em `%LOCALAPPDATA%\ComercialDodo\DodoExpress`: `catalogo.json`, `fotos/categoria/codigo-nome.jpg`, `configuracoes.json`.
   JSON em vez de SQLite porque são poucas centenas de produtos e dispensa biblioteca nativa; a gravação é atômica, com cópia `.bak`.
 - **Fotos em JPG**, porque o Windows Forms não lê WebP. Na administração dá para escolher `.webp`, que é convertido.
-- **Compartilhar entre caixas no futuro:** outra implementação de `ICatalogStore`. `alteradoEm` já registra cada mudança.
-  O Dodó Gestão deve usar o `CatalogService`.
+- **Rede** (`StoreServer.cs`, `StoreClient.cs`, `StoreLink.cs`): HTTP na porta 47831, só na rede local (regra de firewall criada no
+  principal). Pedidos e respostas levam HMAC com a senha do mercado. O principal é achado pelo último endereço, pelo nome ou por broadcast.
+- **Atualização assinada:** o programa roda como administrador, então só executa instalador com assinatura RSA (`instalador/assinar.py`,
+  chave pública em `chave-publica.txt`) e versão maior que a atual. Sem a chave privada não dá para gerar atualização para os caixas.
+- O Dodó Gestão deve usar o `CatalogService`.
 
 ```bash
 dotnet test tests/DodoExpress.Core.Tests          # em qualquer sistema
 dotnet build src/DodoExpress.App -c Release       # também compila no Mac e no Linux
-instalador/gerar.sh PASTA_DO_CATALOGO saida.exe   # precisa de NSIS e Python 3
+DODO_CHAVE=chave.pem instalador/gerar.sh PASTA_DO_CATALOGO saida.exe   # precisa de NSIS, OpenSSL e Python 3
 ```
 
 O teste ponta a ponta roda no GitHub (`.github/workflows/dodo-express.yml`) a cada push nesta pasta.
 
 **A tabela real não entra aqui:** o repositório é público. Ela fica nos arquivos do projeto, em `dodo-express/catalogo`
-(`produtos.csv`, `pendentes.csv`, `fotos/`, `fotos-anteriores.txt`, `creditos.txt`), e só vai dentro do instalador.
+(`produtos.csv`, `pendentes.csv`, `fotos/`, `fotos-anteriores.txt`, `creditos.txt`, `rede.json`), com a chave em `dodo-express/chave`, e só vai dentro do instalador.
 
 ## Pendente
 
-- Testar no PDV real e em tela de toque (o Windows do teste automático não aceitou simular toque).
+- Testar em tela de toque (o Windows do teste automático não aceitou simular toque).
 - As fotos são ilustrações de IA enviadas pelo usuário; conferir variedades e cortes com a mercadoria real.
 - KG/UND em destaque no caixa: o campo existe no cadastro, mas a exibição aguarda o usuário.

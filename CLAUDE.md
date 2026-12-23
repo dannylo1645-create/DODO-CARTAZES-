@@ -10,7 +10,7 @@ Ecossistema de aplicativos próprios do supermercado **Comercial Dodó — Ataca
 | App | Pasta | Status |
 | --- | --- | --- |
 | **Dodó Cartazes** — criação e impressão de cartazes de preços e ofertas | `apps/dodo-cartazes` | ✅ v0.1 funcional |
-| **Dodó Express** — atalhos de hortifrúti e açougue para os caixas | `apps/dodo-express` | 🧪 v1.0 pronta, falta testar no PDV real |
+| **Dodó Express** — atalhos de hortifrúti e açougue para os caixas | `apps/dodo-express` | ✅ v1.3, em uso no PDV |
 | **Dodó Gestão** — administração, operações e assistente Claude | `apps/dodo-gestao` | ⏸ reservado |
 
 **Regra:** não desenvolva, instale dependências nem crie serviços para o Dodó Gestão
@@ -124,6 +124,8 @@ Sempre rode `pnpm test`, `pnpm typecheck` e o e2e antes de entregar mudanças no
 5. Atualizar o programa não altera o cadastro; só completa fotos que faltam e renova as que vieram de instalador antigo.
 6. Produto sem foto mostra a inicial, nunca a foto de outro produto. KG/UND ainda não aparece no caixa (pedido do usuário em 23/12/2026).
 
+7. O programa roda como administrador (o PDV também roda). Nunca executar atualização sem conferir a assinatura; chave privada e `rede.json` nunca entram no repositório.
+
 Comandos e arquitetura: `apps/dodo-express/README.md`. O teste ponta a ponta só roda no Windows (GitHub Actions).
 
 ## Próximas etapas previstas (aguardando requisitos do usuário)
@@ -132,5 +134,5 @@ Comandos e arquitetura: `apps/dodo-express/README.md`. O teste ponta a ponta só
 - Integração com a impressora A4 do servidor local Windows (`services/print-service`).
 - Banco de dados compartilhado entre os apps (nova implementação de `Repository`).
 - Autenticação/cadastro de funcionários (não existe hoje, de propósito).
-- Dodó Express: testar no PDV real, fotos pendentes e catálogo compartilhado entre os caixas.
+- Dodó Express: tela de toque e KG/UND no caixa.
 - Dodó Gestão (incluindo o assistente Claude usando `commands.ts`).
