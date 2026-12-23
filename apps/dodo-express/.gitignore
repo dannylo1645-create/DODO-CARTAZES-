@@ -4,5 +4,6 @@ saida/
 # Dados do mercado nunca entram no repositório (que é público)
 *.zip
 *.csv
+!instalador/exemplo/*.csv
 fotos/
 catalogo*.json

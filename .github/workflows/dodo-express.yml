@@ -27,6 +27,32 @@ jobs:
           $p = Start-Process -PassThru -Wait tests/PdvSimulado/bin/Release/net462/PdvSimulado.exe -ArgumentList "src/DodoExpress.App/bin/Release/net462/DodoExpress.exe","saida/telas"
           Get-Content saida/telas/resultado.txt -Encoding utf8
           exit $p.ExitCode
+      - name: Instalar, atualizar e desinstalar (catálogo fictício)
+        shell: pwsh
+        run: |
+          if (-not (Get-Command makensis -ErrorAction SilentlyContinue)) {
+            if (-not (Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe")) { choco install nsis -y --no-progress | Out-Null }
+            $env:PATH += ";${env:ProgramFiles(x86)}\NSIS"
+          }
+          & "$env:ProgramFiles\Git\bin\bash.exe" instalador/gerar.sh instalador/exemplo saida/teste.exe
+          if ($LASTEXITCODE) { exit 1 }
+          $app = "$env:LOCALAPPDATA\Programs\DodoExpress\DodoExpress.exe"
+          $dados = "$env:LOCALAPPDATA\ComercialDodo\DodoExpress\catalogo.json"
+          function Falha($m) { Write-Host "FALHA $m"; exit 1 }
+          Start-Process -Wait saida/teste.exe /S
+          if (-not (Test-Path $app)) { Falha "não instalou" }
+          if (-not (Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run).DodoExpress) { Falha "não inicia com o Windows" }
+          Start-Process $app --segundo-plano; Start-Sleep 4
+          if ((Get-Content $dados -Raw | ConvertFrom-Json).produtos.Count -ne 2) { Falha "catálogo inicial não entrou" }
+          $antes = Get-Content $dados -Raw
+          Start-Process -Wait saida/teste.exe /S
+          if (Get-Process DodoExpress -ErrorAction SilentlyContinue) { Falha "não fechou a versão aberta" }
+          Start-Process $app --segundo-plano; Start-Sleep 3
+          if ((Get-Content $dados -Raw) -ne $antes) { Falha "atualização mexeu no cadastro" }
+          Start-Process -Wait "$env:LOCALAPPDATA\Programs\DodoExpress\desinstalar.exe" "/S _?=$env:LOCALAPPDATA\Programs\DodoExpress"
+          if (Test-Path $app) { Falha "não desinstalou" }
+          if (-not (Test-Path $dados)) { Falha "desinstalar apagou o cadastro" }
+          Write-Host "OK    instalador: instala, inicia com o Windows, atualiza sem perder o cadastro e desinstala"
       - name: Telas da administração
         if: always()
         run: Start-Process -Wait tests/PdvSimulado/bin/Release/net462/PdvSimulado.exe -ArgumentList "--telas","saida/telas"

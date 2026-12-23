@@ -60,6 +60,7 @@ namespace DodoExpress.App
             Controls.Add(_tabs);
             Controls.Add(_header);
 
+            _search.HandleCreated += (_, __) => Native.SendMessage(_search.Handle, Native.EM_SETCUEBANNER, (IntPtr)1, "Digite o nome ou o código");
             _exit.Click += (_, __) => Dismiss();
             _hortifruti.Click += (_, __) => Switch(Category.Hortifruti);
             _acougue.Click += (_, __) => Switch(Category.Acougue);

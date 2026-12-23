@@ -62,7 +62,7 @@ namespace DodoExpress.App
             _picture.SetBounds(Theme.Px(410), Theme.Px(20), Theme.Px(230), Theme.Px(200));
             Controls.Add(_picture);
             Controls.Add(Button("Escolher foto…", 410, 230, 135, ChoosePhoto));
-            Controls.Add(Button("Tirar foto", 550, 230, 90, () => { _newPhoto = null; _removePhoto = true; ShowPhoto(null); }));
+            Controls.Add(Button("Remover", 550, 230, 90, () => { _newPhoto = null; _removePhoto = true; ShowPhoto(null); }));
             _active.Location = new Point(Theme.Px(410), Theme.Px(285));
             Controls.Add(_active);
 

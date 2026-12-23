@@ -6,7 +6,7 @@ namespace DodoExpress.App
 {
     internal static class Native
     {
-        public const int WM_HOTKEY = 0x0312, WM_SYSCOMMAND = 0x0112, SC_KEYMENU = 0xF100;
+        public const int WM_HOTKEY = 0x0312, WM_SYSCOMMAND = 0x0112, SC_KEYMENU = 0xF100, EM_SETCUEBANNER = 0x1501;
         public const int VK_LBUTTON = 1, VK_RETURN = 0x0D, VK_SHIFT = 0x10, VK_CONTROL = 0x11, VK_MENU = 0x12,
             VK_ESCAPE = 0x1B, VK_HOME = 0x24, VK_LEFT = 0x25, VK_LWIN = 0x5B, VK_RWIN = 0x5C;
         public const uint MOD_NOREPEAT = 0x4000;
@@ -56,6 +56,7 @@ namespace DodoExpress.App
         [DllImport("user32.dll")] public static extern uint MapVirtualKey(uint code, uint mapType);
         [DllImport("user32.dll")] public static extern short GetAsyncKeyState(int key);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr hWnd, StringBuilder name, int max);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr hWnd, int message, IntPtr wParam, string lParam);
         [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
         [DllImport("kernel32.dll")] public static extern IntPtr OpenProcess(uint access, bool inherit, uint processId);
         [DllImport("kernel32.dll")] public static extern bool CloseHandle(IntPtr handle);
