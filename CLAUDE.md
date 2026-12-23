@@ -10,14 +10,14 @@ Ecossistema de aplicativos próprios do supermercado **Comercial Dodó — Ataca
 | App | Pasta | Status |
 | --- | --- | --- |
 | **Dodó Cartazes** — criação e impressão de cartazes de preços e ofertas | `apps/dodo-cartazes` | ✅ v0.1 funcional |
-| **Dodó Express** — atalhos de hortifrúti e açougue para os caixas | `apps/dodo-express` | 🚧 base pronta, aguardando descrição e tabelas do usuário |
+| **Dodó Express** — atalhos de hortifrúti e açougue para os caixas | `apps/dodo-express` | 🧪 v1.0 pronta, falta testar no PDV real |
 | **Dodó Gestão** — administração, operações e assistente Claude | `apps/dodo-gestao` | ⏸ reservado |
 
 **Regra:** não desenvolva, instale dependências nem crie serviços para o Dodó Gestão
 até o usuário fornecer os requisitos. A pasta dele contém apenas um README.
 
 **Dados do mercado:** o repositório e o site são públicos. Nunca coloque produtos, códigos ou preços reais no código,
-nos testes ou na documentação. No Dodó Express a tabela fica só no aparelho (IndexedDB) e entra por arquivo ou colagem.
+nos testes ou na documentação. A tabela do Dodó Express fica nos arquivos do projeto e só vai dentro do instalador.
 
 ## Arquitetura (monorepo pnpm)
 
@@ -25,7 +25,7 @@ nos testes ou na documentação. No Dodó Express a tabela fica só no aparelho 
 comercial-dodo/
 ├── apps/
 │   ├── dodo-cartazes/        React + Vite + PWA (interface do Dodó Cartazes)
-│   ├── dodo-express/         React + Vite + PWA (caixa do hortifrúti/açougue); publicado em express/
+│   ├── dodo-express/         programa de Windows em C#/.NET (não é PWA); ver o README da pasta
 │   └── dodo-gestao/          reservado
 ├── packages/
 │   ├── types/                @dodo/types — tipos compartilhados (Poster, Sheet, UnitCode…)
@@ -42,6 +42,7 @@ comercial-dodo/
 - Pacotes internos são **TypeScript-fonte** (`exports` apontam para `src/index.ts`); não há etapa de build
   dos pacotes — o Vite/Vitest de cada app compila tudo. Dependência interna = `"workspace:*"`.
 - Cada app é independente (build, deploy e versão próprios), mas reutiliza `packages/*`.
+- Exceção: o Dodó Express é C# (WinForms, .NET Framework 4.6.2), fora do pnpm, porque precisa de atalho global e de digitar no PDV.
 - Novos apps devem usar a mesma stack (Vite + React + TypeScript, PWA quando fizer sentido),
   importar `@dodo/ui/tokens.css` + `@dodo/ui/base.css` e escolher sua cor de destaque em `tokens.css`.
 
@@ -114,11 +115,22 @@ pnpm --filter @dodo/cartazes icons      # regerar ícones PWA a partir de public
 
 Sempre rode `pnpm test`, `pnpm typecheck` e o e2e antes de entregar mudanças no Dodó Cartazes.
 
+## Dodó Express — regras que não podem quebrar
+
+1. Nunca enviar Enter ao PDV, nem deixar vazar o Enter/ESC usado na janela (espera as teclas soltarem antes de devolver o foco).
+2. Só digitar se a janela **e** o campo de antes voltaram ao foco; senão, avisar com o código e não digitar.
+3. Cursor antes do primeiro número (`|222`), para o operador digitar `2*`.
+4. Código é texto, único entre as duas categorias, inclusive inativos. Pendentes nunca aparecem no caixa.
+5. Atualizar o programa não altera o cadastro; só completa fotos que faltam.
+6. Produto sem foto mostra a inicial, nunca a foto de outro produto. KG/UND ainda não aparece no caixa (pedido do usuário em 23/12/2026).
+
+Comandos e arquitetura: `apps/dodo-express/README.md`. O teste ponta a ponta só roda no Windows (GitHub Actions).
+
 ## Próximas etapas previstas (aguardando requisitos do usuário)
 
 - Ajustar o modelo visual com as imagens de referência dos cartazes do supermercado.
 - Integração com a impressora A4 do servidor local Windows (`services/print-service`).
 - Banco de dados compartilhado entre os apps (nova implementação de `Repository`).
 - Autenticação/cadastro de funcionários (não existe hoje, de propósito).
-- Dodó Express: ajustar à descrição do usuário e montar o arquivo da tabela (fora do repositório).
+- Dodó Express: testar no PDV real, fotos pendentes e catálogo compartilhado entre os caixas.
 - Dodó Gestão (incluindo o assistente Claude usando `commands.ts`).

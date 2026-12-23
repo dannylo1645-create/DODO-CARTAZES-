@@ -12,8 +12,8 @@ OutFile "${OUT}"
 InstallDir "$LOCALAPPDATA\Programs\DodoExpress"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
-!define MUI_ICON "../src/DodoExpress.App/icone.ico"
-!define MUI_UNICON "../src/DodoExpress.App/icone.ico"
+!define MUI_ICON "..\src\DodoExpress.App\icone.ico"
+!define MUI_UNICON "..\src\DodoExpress.App\icone.ico"
 !define MUI_FINISHPAGE_TITLE "Dodó Express instalado"
 !define MUI_FINISHPAGE_TEXT "Use Alt + F para o hortifruti e Alt + C para o açougue. Ele abre sozinho junto com o Windows."
 !define MUI_FINISHPAGE_RUN "$INSTDIR\DodoExpress.exe"
@@ -38,9 +38,9 @@ Section
   Pop $0
   Sleep 500
   SetOutPath "$INSTDIR"
-  File "${BIN}/DodoExpress.exe"
-  File "${BIN}/DodoExpress.exe.config"
-  File "${BIN}/DodoExpress.Core.dll"
+  File "${BIN}\DodoExpress.exe"
+  File "${BIN}\DodoExpress.exe.config"
+  File "${BIN}\DodoExpress.Core.dll"
   File "/oname=catalogo-inicial.zip" "${SEED}"
   File "/oname=creditos-das-fotos.txt" "${CREDITOS}"
   CreateShortcut "$SMPROGRAMS\Dodó Express.lnk" "$INSTDIR\DodoExpress.exe"

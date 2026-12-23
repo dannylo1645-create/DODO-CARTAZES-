@@ -76,6 +76,7 @@ internal static class Program
         catalog.Save(new Product { Name = "Verdura cheirosa", Code = "991" });
         catalog.Save(new Product { Name = "Frango teste natural", Code = "801", Category = Category.Acougue });
         catalog.Save(new Product { Name = "Frango teste congelado", Code = "802", Category = Category.Acougue });
+        catalog.Save(new Product { Name = "Peito fictício de exemplo fatiado", Code = "803", Category = Category.Acougue });
         using (var photo = new Bitmap(200, 150))
         using (var stream = new MemoryStream())
         {
@@ -113,9 +114,9 @@ internal static class Program
 
         Combo(Alt, 'C');
         Until(() => InFront(app));
-        Type("FRANG NAT");
         Thread.Sleep(150);
         Shot("4-acougue");
+        Type("FRANG NAT");
         Press(Enter);
         Check(Until(() => Field() == "801"), "Alt+C, busca por pedaços: " + Field());
         Clear();
@@ -239,7 +240,7 @@ internal static class Program
         Check(app.WorkingSet64 < 120L * 1024 * 1024, "memória: " + app.WorkingSet64 / 1024 / 1024 + " MB");
         app.Kill();
         app.WaitForExit();
-        Check(new CatalogService(new FolderCatalogStore(data)).Count == 44, "cadastro intacto depois de encerrar à força");
+        Check(new CatalogService(new FolderCatalogStore(data)).Count == 45, "cadastro intacto depois de encerrar à força");
         Directory.Delete(data, true);
     }
 
