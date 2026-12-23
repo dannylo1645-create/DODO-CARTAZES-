@@ -36,23 +36,66 @@ jobs:
           }
           & "$env:ProgramFiles\Git\bin\bash.exe" instalador/gerar.sh instalador/exemplo saida/teste.exe
           if ($LASTEXITCODE) { exit 1 }
-          $app = "$env:LOCALAPPDATA\Programs\DodoExpress\DodoExpress.exe"
+          $pasta = "$env:ProgramFiles\DodoExpress"; $app = "$pasta\DodoExpress.exe"
+          $antiga = "$env:LOCALAPPDATA\Programs\DodoExpress"
           $dados = "$env:LOCALAPPDATA\ComercialDodo\DodoExpress\catalogo.json"
+          $run = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
+          $pdv = (Resolve-Path tests/PdvSimulado/bin/Release/net462/PdvSimulado.exe).Path
           function Falha($m) { Write-Host "FALHA $m"; exit 1 }
+          function Fechar { Stop-Process -Name DodoExpress -Force -ErrorAction SilentlyContinue; Start-Sleep 1 }
+          # Abre como o usuário comum abriria (sem o "Executar como administrador").
+          function AbrirComum($exe, $argumentos) {
+            $acao = if ($argumentos) { New-ScheduledTaskAction -Execute $exe -Argument $argumentos } else { New-ScheduledTaskAction -Execute $exe }
+            $quem = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Limited
+            Register-ScheduledTask -Force -TaskName TesteComum -Action $acao -Principal $quem | Out-Null
+            Start-ScheduledTask TesteComum; Start-Sleep 5
+          }
+          function Pdv($esperado, $caso) {
+            $p = Start-Process -PassThru -Wait $pdv -ArgumentList "--instalado","saida/telas",$esperado
+            Get-Content saida/telas/resultado.txt -Encoding utf8 | Where-Object { $_ -notmatch "TODOS" } | ForEach-Object { "$_ ($caso)" } | Write-Host
+            if ($p.ExitCode) { exit 1 }
+          }
+          Write-Host "AVISO UAC ligado neste Windows: $((Get-ItemProperty HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System).EnableLUA)"
+          AbrirComum $pdv "--nivel $env:RUNNER_TEMP\nivel.txt"
+          Write-Host "AVISO nível de um programa aberto normalmente: $(Get-Content $env:RUNNER_TEMP\nivel.txt)"
+
+          # Computador que já tinha a versão 1.0
+          New-Item -ItemType Directory -Force $antiga | Out-Null
+          Set-Content "$antiga\DodoExpress.exe" x
+          New-ItemProperty $run -Name DodoExpress -Value "$antiga\DodoExpress.exe" -Force | Out-Null
+
           Start-Process -Wait saida/teste.exe /S
           if (-not (Test-Path $app)) { Falha "não instalou" }
-          if (-not (Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run).DodoExpress) { Falha "não inicia com o Windows" }
-          Start-Process $app --segundo-plano; Start-Sleep 4
+          if (Test-Path $antiga) { Falha "deixou o programa antigo" }
+          if ((Get-ItemProperty $run).DodoExpress) { Falha "deixou o início antigo" }
+          $xml = schtasks /query /tn DodoExpress /xml | Out-String
+          if ($xml -notmatch "LogonTrigger" -or $xml -notmatch "HighestAvailable") { Falha "não inicia com o Windows no nível certo" }
+
+          AbrirComum $app "--tarefa --segundo-plano"
+          Pdv "bloqueado" "aberto sem privilégio"
+          Fechar
+          AbrirComum $app ""
+          Pdv "digita" "aberto pelo atalho"
+          Fechar
+          schtasks /run /tn DodoExpress | Out-Null; Start-Sleep 5
+          Pdv "digita" "início com o Windows"
+
           if ((Get-Content $dados -Raw | ConvertFrom-Json).produtos.Count -ne 2) { Falha "catálogo inicial não entrou" }
           $antes = Get-Content $dados -Raw
+          schtasks /delete /f /tn DodoExpress | Out-Null
           Start-Process -Wait saida/teste.exe /S
           if (Get-Process DodoExpress -ErrorAction SilentlyContinue) { Falha "não fechou a versão aberta" }
-          Start-Process $app --segundo-plano; Start-Sleep 3
+          schtasks /query /tn DodoExpress 2>$null | Out-Null
+          if (-not $LASTEXITCODE) { Falha "religou o início automático que estava desligado" }
+          schtasks /run /tn DodoExpressAbrir | Out-Null; Start-Sleep 4
           if ((Get-Content $dados -Raw) -ne $antes) { Falha "atualização mexeu no cadastro" }
-          Start-Process -Wait "$env:LOCALAPPDATA\Programs\DodoExpress\desinstalar.exe" "/S _?=$env:LOCALAPPDATA\Programs\DodoExpress"
+          Start-Process -Wait "$pasta\desinstalar.exe" "/S _?=$pasta"
           if (Test-Path $app) { Falha "não desinstalou" }
+          schtasks /query /tn DodoExpressAbrir 2>$null | Out-Null
+          if (-not $LASTEXITCODE) { Falha "deixou a tarefa" }
           if (-not (Test-Path $dados)) { Falha "desinstalar apagou o cadastro" }
           Write-Host "OK    instalador: instala, inicia com o Windows, atualiza sem perder o cadastro e desinstala"
+          exit 0
       - name: Telas da administração
         if: always()
         run: Start-Process -Wait tests/PdvSimulado/bin/Release/net462/PdvSimulado.exe -ArgumentList "--telas","saida/telas"

@@ -201,7 +201,8 @@ namespace DodoExpress.App
 
         private void RunAsAdministrator()
         {
-            try { Process.Start(new ProcessStartInfo(Application.ExecutablePath, "--segundo-plano --assumir") { Verb = "runas", UseShellExecute = true }); }
+            // --dados: com a senha de outro usuário, o cadastro continua sendo o deste caixa.
+            try { Process.Start(new ProcessStartInfo(Application.ExecutablePath, "--segundo-plano --assumir --dados \"" + Program.DataFolder + "\"") { Verb = "runas", UseShellExecute = true }); }
             catch (System.ComponentModel.Win32Exception) { return; }   // o usuário recusou
             _app.Quit();
         }

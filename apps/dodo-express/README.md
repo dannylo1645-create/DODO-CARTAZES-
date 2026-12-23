@@ -17,7 +17,7 @@ Se o foco não voltar ao mesmo campo, nada é digitado e um aviso mostra o códi
 
 ## Instalar
 
-Abra `Instalar Dodo Express.exe` em cada caixa (Windows 10/11; não pede senha). Como o programa não é assinado, o Windows pode
+Abra `Instalar Dodo Express.exe` em cada caixa (Windows 10/11; pede a confirmação de administrador só na instalação). Como o programa não é assinado, o Windows pode
 mostrar "O Windows protegeu o computador": **Mais informações > Executar assim mesmo**. Instalar de novo por cima atualiza sem
 apagar o cadastro; desinstalar também não apaga.
 
@@ -25,7 +25,7 @@ apagar o cadastro; desinstalar também não apaga.
 
 | Se no PDV real… | Configurações |
 | --- | --- |
-| nada é digitado e o aviso fala em administrador | Abrir como administrador; depois marque "Iniciar junto com o Windows" e salve |
+| nada é digitado e o aviso fala em administrador | o usuário do Windows não é administrador: Abrir como administrador, com a senha de um, a cada logon |
 | faltam números | Pausa entre teclas: 20 |
 | o cursor não volta para antes do código | Voltar o cursor: Tecla Home |
 | Alt + F ou Alt + C já faz algo no PDV | troque o atalho |
@@ -46,6 +46,9 @@ Antes de trocar, o catálogo atual vai para a pasta `backups`. Cada computador t
 | `instalador` | NSIS e montagem do catálogo inicial |
 
 - **C# / .NET Framework 4.6.2 / Windows Forms:** já vem no Windows 10/11, então o programa tem menos de 200 KB e usa uns 50 MB.
+- **Privilégio:** o PDV real roda como administrador e o Windows não deixa um programa comum digitar nele. O instalador cria duas
+  tarefas agendadas (`Autostart.cs`) que abrem o Dodó Express no nível mais alto do usuário, sem confirmação a cada vez. O UAC continua
+  ligado. Por isso o programa fica em Arquivos de Programas, onde só um administrador troca os arquivos.
 - **Dados** em `%LOCALAPPDATA%\ComercialDodo\DodoExpress`: `catalogo.json`, `fotos/categoria/codigo-nome.jpg`, `configuracoes.json`.
   JSON em vez de SQLite porque são poucas centenas de produtos e dispensa biblioteca nativa; a gravação é atômica, com cópia `.bak`.
 - **Fotos em JPG**, porque o Windows Forms não lê WebP. Na administração dá para escolher `.webp`, que é convertido.

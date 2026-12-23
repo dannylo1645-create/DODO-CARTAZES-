@@ -38,6 +38,11 @@ internal static class Program
     private static int Main(string[] args)
     {
         if (args[0] == "--telas") return AdminScreens.Capture(args[1]);
+        if (args[0] == "--nivel")
+        {
+            File.WriteAllText(args[1], DodoExpress.App.Native.IsElevated((uint)Process.GetCurrentProcess().Id) ? "administrador" : "comum");
+            return 0;
+        }
         _shots = Path.GetFullPath(args[1]);
         Directory.CreateDirectory(_shots);
         _log = new StreamWriter(Path.Combine(_shots, "resultado.txt")) { AutoFlush = true };
@@ -56,7 +61,11 @@ internal static class Program
         };
         _pdv.Shown += (_, __) => new Thread(() =>
         {
-            try { Run(Path.GetFullPath(args[0])); }
+            try
+            {
+                if (args[0] == "--instalado") RunInstalled(args[2] == "digita");
+                else Run(Path.GetFullPath(args[0]));
+            }
             catch (Exception e) { Check(false, "exceção: " + e); }
             finally { _pdv.BeginInvoke(new Action(Application.Exit)); }
         }) { IsBackground = true }.Start();
@@ -64,6 +73,19 @@ internal static class Program
         _log.WriteLine(_failures == 0 ? "TODOS OS TESTES PASSARAM" : _failures + " FALHAS");
         _log.Close();
         return _failures == 0 ? 0 : 1;
+    }
+
+    /// <summary>Com este PDV como administrador e o programa instalado já aberto (catálogo de instalador/exemplo).</summary>
+    private static void RunInstalled(bool types)
+    {
+        FocusPdv();
+        Combo(Alt, 'F');
+        Check(Until(() => Process.GetProcessesByName("DodoExpress").Any(InFront)), "Alt+F abre sobre o PDV de administrador");
+        Type("FICT");
+        Press(Enter);
+        if (types) Check(Until(() => Field() == "901" && Caret() == 0) && Sales.Count == 0, "digita no PDV de administrador: " + Field());
+        else { Thread.Sleep(1500); Check(Field() == "", "sem privilégio, o Windows bloqueia e nada é digitado"); }
+        Shot("8-administrador-" + (types ? "digita" : "bloqueado"));
     }
 
     private static void Run(string exe)

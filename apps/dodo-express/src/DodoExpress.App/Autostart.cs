@@ -1,44 +1,91 @@
 using System;
 using System.Diagnostics;
+using System.IO;
+using System.Security;
+using System.Text;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
 namespace DodoExpress.App
 {
     /// <summary>
-    /// Início junto com o Windows. Normalmente pela chave Run do usuário; quando o Dodó Express precisa rodar como
-    /// administrador (porque o PDV roda), por uma tarefa agendada, que não pede confirmação a cada logon.
+    /// O PDV roda como administrador, e o Windows só deixa digitar nele quem está no mesmo nível. Duas tarefas agendadas,
+    /// criadas pelo instalador, abrem o Dodó Express com o nível mais alto do usuário, sem confirmação a cada vez:
+    /// uma ao entrar no Windows e outra quando alguém abre pelo atalho da área de trabalho.
     /// </summary>
     internal static class Autostart
     {
-        private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-        private const string Name = "DodoExpress";
+        private const string StartTask = "DodoExpress", OpenTask = "DodoExpressAbrir";
+
+        /// <summary>Aberto por uma das tarefas: já está no nível mais alto que este usuário tem.</summary>
+        public const string FromTask = "--tarefa";
 
         public static bool IsAdministrator => Native.IsElevated((uint)Process.GetCurrentProcess().Id);
 
         public static bool Enabled
         {
-            get
-            {
-                using (var key = Registry.CurrentUser.OpenSubKey(RunKey))
-                    if (key?.GetValue(Name) != null) return true;
-                return Schtasks("/query /tn " + Name);
-            }
+            get => Schtasks("/query /tn " + StartTask);
             set
             {
-                using (var key = Registry.CurrentUser.CreateSubKey(RunKey))
-                {
-                    if (value && !IsAdministrator) key.SetValue(Name, "\"" + Application.ExecutablePath + "\" --segundo-plano");
-                    else key.DeleteValue(Name, false);
-                }
-                if (value && IsAdministrator)
-                {
-                    if (!Schtasks("/create /f /sc onlogon /rl highest /tn " + Name + " /tr \"\\\"" + Application.ExecutablePath + "\\\" --segundo-plano\""))
-                        throw new Core.CatalogException("Não consegui configurar o início automático como administrador.");
-                }
-                else if (Schtasks("/query /tn " + Name) && !Schtasks("/delete /f /tn " + Name))
-                    throw new Core.CatalogException("Para mudar o início automático, abra o Dodó Express como administrador.");
+                if (!IsAdministrator) throw new Core.CatalogException("Para mudar o início automático, abra o Dodó Express como administrador.");
+                if (value) Register(StartTask, true);
+                else if (!Schtasks("/delete /f /tn " + StartTask)) throw new Core.CatalogException("Não consegui desligar o início automático.");
             }
+        }
+
+        /// <summary>Chamado pelo instalador. Na atualização, respeita quem desligou o início automático.</summary>
+        public static void RegisterTasks(bool firstInstall)
+        {
+            Register(OpenTask, false);
+            if (firstInstall || Enabled) Register(StartTask, true);
+        }
+
+        /// <summary>Reabre pela tarefa. Falso se o programa não foi instalado ou a tarefa não existe.</summary>
+        public static bool OpenByTask()
+        {
+            var programs = Environment.GetEnvironmentVariable("ProgramW6432") ?? Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+            if (!Application.ExecutablePath.StartsWith(programs + "\\", StringComparison.OrdinalIgnoreCase)) return false;
+            Native.AllowSetForegroundWindow(-1);   // a janela aberta pela tarefa pode vir para a frente
+            return Schtasks("/run /tn " + OpenTask);
+        }
+
+        /// <summary>As versões 1.0 e 1.1 iniciavam sem privilégio pela chave Run de cada usuário.</summary>
+        public static void RemoveOldStart()
+        {
+            using (var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true)) key?.DeleteValue("DodoExpress", false);
+        }
+
+        private static void Register(string name, bool atLogon)
+        {
+            // Por XML porque o schtasks sozinho não abre na bateria, encerra em 72 h e usa prioridade baixa.
+            // S-1-5-32-545 = grupo Usuários: vale para quem estiver no caixa. GRGX deixa qualquer um deles abrir pela tarefa.
+            var xml = $@"<?xml version=""1.0"" encoding=""UTF-16""?>
+<Task version=""1.2"" xmlns=""http://schemas.microsoft.com/windows/2004/02/mit/task"">
+  <RegistrationInfo><Author>Comercial Dodó</Author><SecurityDescriptor>D:(A;;FA;;;BA)(A;;FA;;;SY)(A;;GRGX;;;BU)</SecurityDescriptor></RegistrationInfo>
+  <Triggers>{(atLogon ? "<LogonTrigger><Enabled>true</Enabled></LogonTrigger>" : "")}</Triggers>
+  <Principals><Principal id=""Author""><GroupId>S-1-5-32-545</GroupId><RunLevel>HighestAvailable</RunLevel></Principal></Principals>
+  <Settings>
+    <MultipleInstancesPolicy>Parallel</MultipleInstancesPolicy>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <AllowStartOnDemand>true</AllowStartOnDemand>
+    <Enabled>true</Enabled>
+    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
+    <Priority>4</Priority>
+  </Settings>
+  <Actions Context=""Author""><Exec>
+    <Command>{SecurityElement.Escape(Application.ExecutablePath)}</Command>
+    <Arguments>{FromTask}{(atLogon ? " --segundo-plano" : "")}</Arguments>
+  </Exec></Actions>
+</Task>";
+            var file = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, name + ".xml");
+            try
+            {
+                File.WriteAllText(file, xml, Encoding.Unicode);
+                if (!Schtasks("/create /f /tn " + name + " /xml \"" + file + "\""))
+                    throw new Core.CatalogException("Não consegui configurar o início automático do Dodó Express.");
+            }
+            finally { File.Delete(file); }
         }
 
         private static bool Schtasks(string arguments)

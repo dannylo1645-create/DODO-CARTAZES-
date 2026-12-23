@@ -11,11 +11,12 @@ namespace DodoExpress.App
     internal static class Program
     {
         /// <summary>Fica fora da pasta do programa: atualizar ou desinstalar não apaga o cadastro.</summary>
-        public static readonly string DataFolder = Environment.GetEnvironmentVariable("DODO_EXPRESS_DADOS")
+        public static readonly string DataFolder = Environment.GetCommandLineArgs().SkipWhile(a => a != "--dados").Skip(1).FirstOrDefault()
+            ?? Environment.GetEnvironmentVariable("DODO_EXPRESS_DADOS")
             ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ComercialDodo", "DodoExpress");
 
         [STAThread]
-        private static void Main(string[] args)
+        private static int Main(string[] args)
         {
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
@@ -23,6 +24,9 @@ namespace DodoExpress.App
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
             try
             {
+                if (args.Contains("--registrar")) { Autostart.RegisterTasks(args.Contains("--primeira-vez")); return 0; }
+                if (!args.Contains(Autostart.FromTask) && !Autostart.IsAdministrator && Autostart.OpenByTask()) return 0;
+                if (args.Contains(Autostart.FromTask)) Autostart.RemoveOldStart();
                 using (var mutex = new Mutex(false, @"Local\ComercialDodo.DodoExpress"))
                 using (var wake = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\ComercialDodo.DodoExpress.Abrir"))
                 {
@@ -30,16 +34,18 @@ namespace DodoExpress.App
                     // --assumir: aberto pela própria versão anterior, que está fechando.
                     try { first = mutex.WaitOne(args.Contains("--assumir") ? 10000 : 0); }
                     catch (AbandonedMutexException) { first = true; }
-                    if (!first) { wake.Set(); return; }
+                    if (!first) { wake.Set(); return 0; }
                     using (var app = new TrayApp(wake, args.Contains("--segundo-plano"))) Application.Run(app);
                     mutex.ReleaseMutex();
                 }
+                return 0;
             }
             catch (UnauthorizedAccessException)
             {
                 MessageBox.Show("O Dodó Express já está aberto como administrador. Use os atalhos do teclado.", "Dodó Express");
             }
             catch (CatalogException e) { MessageBox.Show(e.Message, "Dodó Express", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+            return 1;
         }
 
         /// <summary>Primeira abertura: usa o catálogo que veio com o instalador. Depois: só completa ou renova as fotos do instalador.</summary>
