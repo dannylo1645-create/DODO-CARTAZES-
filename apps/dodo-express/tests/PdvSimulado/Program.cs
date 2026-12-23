@@ -38,6 +38,7 @@ internal static class Program
     private static int Main(string[] args)
     {
         if (args[0] == "--telas") return AdminScreens.Capture(args[1]);
+        if (args[0] == "--comum") return Unprivileged.Start(args[1], string.Join(" ", args.Skip(2)));
         if (args[0] == "--nivel")
         {
             File.WriteAllText(args[1], DodoExpress.App.Autostart.IsAdministrator ? "administrador" : "comum");
