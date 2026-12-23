@@ -43,6 +43,13 @@ jobs:
           $run = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
           $pdv = (Resolve-Path tests/PdvSimulado/bin/Release/net462/PdvSimulado.exe).Path
           function Falha($m) { Write-Host "FALHA $m"; exit 1 }
+          function Instalar {
+            $p = Start-Process -PassThru saida/teste.exe /S
+            if ($p.WaitForExit(60000)) { return }
+            Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match "Dodo|schtasks|teste.exe|taskkill" } | ForEach-Object { Write-Host "$($_.ProcessId) pai $($_.ParentProcessId) $($_.CommandLine)" }
+            Get-Process | Where-Object MainWindowTitle | ForEach-Object { Write-Host "janela $($_.ProcessName): $($_.MainWindowTitle)" }
+            Falha "instalador travou"
+          }
           function Fechar { Stop-Process -Name DodoExpress -Force -ErrorAction SilentlyContinue; Start-Sleep 1 }
           # Abre como o usuário comum abriria (sem o "Executar como administrador").
           function AbrirComum($exe, $argumentos) {
@@ -66,7 +73,7 @@ jobs:
           if (-not (Test-Path $run)) { New-Item $run | Out-Null }
           New-ItemProperty $run -Name DodoExpress -Value "$antiga\DodoExpress.exe" -Force | Out-Null
 
-          Start-Process -Wait saida/teste.exe /S
+          Instalar
           if (-not (Test-Path $app)) { Falha "não instalou" }
           if (Test-Path "$pasta\erro-instalacao.txt") { Get-Content "$pasta\erro-instalacao.txt"; Falha "não criou as tarefas" }
           if (Test-Path $antiga) { Falha "deixou o programa antigo" }
@@ -86,7 +93,7 @@ jobs:
           if ((Get-Content $dados -Raw | ConvertFrom-Json).produtos.Count -ne 2) { Falha "catálogo inicial não entrou" }
           $antes = Get-Content $dados -Raw
           schtasks /delete /f /tn DodoExpress | Out-Null
-          Start-Process -Wait saida/teste.exe /S
+          Instalar
           if (Get-Process DodoExpress -ErrorAction SilentlyContinue) { Falha "não fechou a versão aberta" }
           schtasks /query /tn DodoExpress 2>$null | Out-Null
           if (-not $LASTEXITCODE) { Falha "religou o início automático que estava desligado" }
