@@ -10,11 +10,14 @@ Ecossistema de aplicativos próprios do supermercado **Comercial Dodó — Ataca
 | App | Pasta | Status |
 | --- | --- | --- |
 | **Dodó Cartazes** — criação e impressão de cartazes de preços e ofertas | `apps/dodo-cartazes` | ✅ v0.1 funcional |
-| **Dodó Express** — atalhos de hortifrúti e açougue para os caixas | `apps/dodo-express` | ⏸ reservado |
+| **Dodó Express** — atalhos de hortifrúti e açougue para os caixas | `apps/dodo-express` | 🚧 base pronta, aguardando descrição e tabelas do usuário |
 | **Dodó Gestão** — administração, operações e assistente Claude | `apps/dodo-gestao` | ⏸ reservado |
 
-**Regra:** não desenvolva, instale dependências nem crie serviços para o Dodó Express ou o Dodó Gestão
-até o usuário fornecer os requisitos de cada um. As pastas deles contêm apenas um README.
+**Regra:** não desenvolva, instale dependências nem crie serviços para o Dodó Gestão
+até o usuário fornecer os requisitos. A pasta dele contém apenas um README.
+
+**Dados do mercado:** o repositório e o site são públicos. Nunca coloque produtos, códigos ou preços reais no código,
+nos testes ou na documentação. No Dodó Express a tabela fica só no aparelho (IndexedDB) e entra por arquivo ou colagem.
 
 ## Arquitetura (monorepo pnpm)
 
@@ -22,7 +25,7 @@ até o usuário fornecer os requisitos de cada um. As pastas deles contêm apena
 comercial-dodo/
 ├── apps/
 │   ├── dodo-cartazes/        React + Vite + PWA (interface do Dodó Cartazes)
-│   ├── dodo-express/         reservado
+│   ├── dodo-express/         React + Vite + PWA (caixa do hortifrúti/açougue); publicado em express/
 │   └── dodo-gestao/          reservado
 ├── packages/
 │   ├── types/                @dodo/types — tipos compartilhados (Poster, Sheet, UnitCode…)
@@ -117,4 +120,5 @@ Sempre rode `pnpm test`, `pnpm typecheck` e o e2e antes de entregar mudanças no
 - Integração com a impressora A4 do servidor local Windows (`services/print-service`).
 - Banco de dados compartilhado entre os apps (nova implementação de `Repository`).
 - Autenticação/cadastro de funcionários (não existe hoje, de propósito).
-- Dodó Express e Dodó Gestão (incluindo o assistente Claude usando `commands.ts`).
+- Dodó Express: ajustar à descrição do usuário e montar o arquivo da tabela (fora do repositório).
+- Dodó Gestão (incluindo o assistente Claude usando `commands.ts`).

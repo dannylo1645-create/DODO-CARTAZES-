@@ -1,7 +1,7 @@
 /*
  * Identidade visual do Comercial Dodó — tokens compartilhados.
  * Azul e branco predominantes; cada aplicativo tem uma cor de destaque própria
- * (Dodó Cartazes = amarelo).
+ * (Dodó Cartazes = amarelo, Dodó Express = verde).
  */
 :root {
   --dodo-blue-900: #08254d;
@@ -22,6 +22,9 @@
   /* destaques por aplicativo */
   --dodo-accent-cartazes: #ffd400;
   --dodo-accent-cartazes-strong: #f2b600;
+
+  --dodo-accent-express: #3ecf6b;
+  --dodo-accent-express-strong: #1fa650;
 
   --dodo-radius-sm: 8px;
   --dodo-radius: 12px;
