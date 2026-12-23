@@ -66,6 +66,16 @@ namespace DodoExpress.App
         [DllImport("advapi32.dll")] public static extern IntPtr GetSidSubAuthority(IntPtr sid, uint index);
         [DllImport("advapi32.dll")] public static extern IntPtr GetSidSubAuthorityCount(IntPtr sid);
 
+        [StructLayout(LayoutKind.Sequential)] private struct LastInput { public int Size; public uint Time; }
+        [DllImport("user32.dll")] private static extern bool GetLastInputInfo(ref LastInput info);
+
+        /// <summary>Segundos desde o último toque no teclado, mouse ou tela.</summary>
+        public static int IdleSeconds()
+        {
+            var info = new LastInput { Size = Marshal.SizeOf(typeof(LastInput)) };
+            return GetLastInputInfo(ref info) ? (int)(unchecked((uint)Environment.TickCount - info.Time) / 1000) : 0;
+        }
+
         public static bool IsDown(int key) => (GetAsyncKeyState(key) & 0x8000) != 0;
 
         public static IntPtr FocusOf(IntPtr window)

@@ -160,7 +160,7 @@ namespace DodoExpress.Core
             foreach (var p in next.Products)
             {
                 var current = p.Photo == "" ? null : _store.ReadPhoto(p.Photo);
-                if (current != null && !replaceable.Contains(Sha256(current))) continue;
+                if (current != null && !replaceable.Contains(Hash.Sha256(current))) continue;
                 var source = package.Catalog.Products.FirstOrDefault(x =>
                     x.Code == p.Code && x.Category == p.Category && TextSearch.Normalize(x.Name) == TextSearch.Normalize(p.Name));
                 if (source == null || !package.Photos.TryGetValue(source.Photo, out var content)) continue;
@@ -199,12 +199,6 @@ namespace DodoExpress.Core
             Products = _catalog.Products.Select(p => p.Clone()).ToList(),
             Pending = _catalog.Pending.ToList(),
         };
-
-        private static string Sha256(byte[] content)
-        {
-            using (var sha = System.Security.Cryptography.SHA256.Create())
-                return BitConverter.ToString(sha.ComputeHash(content)).Replace("-", "");
-        }
 
         private static void Touch(Product p) => p.UpdatedAt = DateTime.UtcNow.ToString("o");
 

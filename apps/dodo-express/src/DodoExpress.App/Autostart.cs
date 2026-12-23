@@ -43,10 +43,28 @@ namespace DodoExpress.App
         /// <summary>Reabre pela tarefa. Falso se o programa não foi instalado ou a tarefa não existe.</summary>
         public static bool OpenByTask()
         {
-            var programs = Environment.GetEnvironmentVariable("ProgramW6432") ?? Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
-            if (!Application.ExecutablePath.StartsWith(programs + "\\", StringComparison.OrdinalIgnoreCase)) return false;
+            if (!IsInstalled) return false;
             Native.AllowSetForegroundWindow(-1);   // a janela aberta pela tarefa pode vir para a frente
             return Schtasks("/run /tn " + OpenTask);
+        }
+
+        /// <summary>Em Arquivos de Programas, e não rodando de uma pasta qualquer.</summary>
+        public static bool IsInstalled
+        {
+            get
+            {
+                var programs = Environment.GetEnvironmentVariable("ProgramW6432") ?? Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+                return Application.ExecutablePath.StartsWith(programs + "\\", StringComparison.OrdinalIgnoreCase);
+            }
+        }
+
+        /// <summary>No computador principal, deixa os caixas da mesma rede (e só dela) chegarem ao Dodó Express.</summary>
+        public static void OpenFirewall()
+        {
+            Run("netsh.exe", "advfirewall firewall delete rule name=DodoExpress");
+            foreach (var protocol in new[] { "TCP", "UDP" })
+                if (!Run("netsh.exe", "advfirewall firewall add rule name=DodoExpress dir=in action=allow remoteip=localsubnet protocol=" + protocol + " localport=" + Core.StoreConfig.Port))
+                    throw new Core.CatalogException("Não consegui liberar a rede para os outros caixas. " + _output);
         }
 
         /// <summary>Uma cópia aberta sem privilégio (versão antiga) não consegue digitar no PDV: fecha para esta assumir.</summary>
@@ -109,9 +127,11 @@ namespace DodoExpress.App
 
         private static string _output = "";
 
-        private static bool Schtasks(string arguments)
+        private static bool Schtasks(string arguments) => Run("schtasks.exe", arguments);
+
+        private static bool Run(string program, string arguments)
         {
-            using (var p = Process.Start(new ProcessStartInfo("schtasks.exe", arguments) { CreateNoWindow = true, UseShellExecute = false, RedirectStandardError = true }))
+            using (var p = Process.Start(new ProcessStartInfo(program, arguments) { CreateNoWindow = true, UseShellExecute = false, RedirectStandardError = true }))
             {
                 _output = p.StandardError.ReadToEnd().Trim();
                 p.WaitForExit();

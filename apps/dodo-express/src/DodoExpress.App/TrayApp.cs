@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Windows.Forms;
 using DodoExpress.Core;
@@ -17,6 +18,12 @@ namespace DodoExpress.App
         private readonly ThumbnailCache _thumbs;
         private readonly RegisteredWaitHandle _wake;
         private AdminForm? _admin;
+
+        /// <summary>Nulos quando o instalador não trouxe a ligação com os outros computadores.</summary>
+        public StoreConfig? Network { get; }
+        public StoreServer? Server { get; private set; }
+        public StoreClient? Client { get; }
+        public string ServerProblem { get; private set; } = "";
 
         public CatalogService Catalog { get; }
         public Settings Settings { get; private set; }
@@ -52,8 +59,33 @@ namespace DodoExpress.App
             WarnRefused(_hotkeys.Apply(Settings));
             _wake = ThreadPool.RegisterWaitForSingleObject(wake,
                 (_, __) => _overlay.BeginInvoke(new Action(() => _overlay.Open(Category.Hortifruti))), null, Timeout.Infinite, false);
+            Network = StoreConfig.Load(Program.NetworkFile);
+            if (Network != null && Network.IsPrincipal(Environment.MachineName)) StartServer(Network);
+            else if (Network != null) Client = new StoreClient(Network, Catalog, Program.DataFolder, WhenFree);
             if (!background) _overlay.BeginInvoke(new Action(() => _overlay.Open(Category.Hortifruti)));
         }
+
+        private void StartServer(StoreConfig network)
+        {
+            var installer = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "instalador.exe");
+            try
+            {
+                Server = new StoreServer(network, () => (CatalogPackage)_overlay.Invoke(new Func<CatalogPackage>(Catalog.Export)), File.Exists(installer) ? File.ReadAllBytes(installer) : null);
+                Catalog.Changed += Server.CatalogChanged;
+            }
+            catch (Exception e) when (e is System.Net.HttpListenerException || e is System.Net.Sockets.SocketException || e is IOException || e is UnauthorizedAccessException)
+            {
+                ServerProblem = e.Message;
+            }
+        }
+
+        /// <summary>Chamado de outra thread. Não mexe no catálogo nem no programa com uma janela aberta.</summary>
+        private bool WhenFree(Action action) => (bool)_overlay.Invoke(new Func<bool>(() =>
+        {
+            if (_overlay.Visible || Application.OpenForms.OfType<ProductDialog>().Any()) return false;
+            action();
+            return true;
+        }));
 
         public static Icon AppIcon() => Icon.ExtractAssociatedIcon(Application.ExecutablePath);
 
@@ -88,6 +120,8 @@ namespace DodoExpress.App
             if (disposing)
             {
                 _wake.Unregister(null);
+                Client?.Dispose();
+                Server?.Dispose();
                 _tray.Visible = false;
                 _tray.Dispose();
                 _hotkeys.Dispose();

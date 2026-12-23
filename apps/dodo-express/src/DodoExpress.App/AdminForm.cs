@@ -42,6 +42,7 @@ namespace DodoExpress.App
             tabs.TabPages.Add(PendingPage());
             tabs.TabPages.Add(SettingsPage());
             tabs.TabPages.Add(BackupPage());
+            tabs.TabPages.Add(NetworkPage());
             Controls.Add(tabs);
 
             Catalog.Changed += Reload;
@@ -245,6 +246,47 @@ namespace DodoExpress.App
                 }
             }));
             AddRow(grid, "Pasta onde os dados ficam neste computador", MakeButton("Abrir pasta", () => Process.Start("explorer.exe", "\"" + Program.DataFolder + "\"")));
+            return page;
+        }
+
+        // ---- outros caixas ----
+
+        private TabPage NetworkPage()
+        {
+            var text = new Label { Dock = DockStyle.Top, Height = Theme.Px(96), ForeColor = Theme.Ink, Padding = new Padding(Theme.Px(8)), UseMnemonic = false };
+            var page = new TabPage("Outros caixas") { BackColor = Color.White, Padding = new Padding(Theme.Px(8)) };
+            Action refresh;
+            if (_app.Server != null)
+            {
+                var server = _app.Server;
+                var list = NewList("Caixa", 220, "Produtos", 160, "Programa", 160, "Último contato", 160);
+                page.Controls.Add(list);
+                text.Text = "Este é o computador principal. O que você mudar aqui nos produtos, códigos e fotos vai sozinho para os outros caixas, em cerca de um minuto. "
+                    + "Quando instalar uma versão nova do programa aqui, eles também se atualizam, quando ficam 5 minutos parados. Deixe este computador ligado na mesma rede.";
+                refresh = () => Fill(list, server.Seen().Select(c => new ListViewItem(new[]
+                {
+                    c.Name, c.Catalog == server.CatalogId ? "em dia" : "atualizando", c.Version + (c.Version == StoreClient.OwnVersion.ToString() ? "" : " (esperando)"), c.At.ToString("HH:mm:ss"),
+                })).ToArray());
+            }
+            else if (_app.Client != null)
+            {
+                var client = _app.Client;
+                var button = MakeButton("Atualizar agora", () => System.Threading.Tasks.Task.Run(() => client.Check(true)));
+                page.Controls.Add(Bar(button));
+                refresh = () => text.Text = "Este caixa recebe os produtos e as versões do programa do computador " + _app.Network!.Principal
+                    + ". Faça as mudanças lá: o que for mudado aqui é trocado na próxima mudança de lá (com cópia na pasta backups).\n\n" + client.Situation;
+            }
+            else
+            {
+                refresh = () => { };
+                text.Text = _app.ServerProblem != "" ? "Não consegui abrir a ligação com os outros caixas: " + _app.ServerProblem
+                    : "Este instalador não traz a ligação com os outros computadores do mercado.";
+            }
+            page.Controls.Add(text);
+            var timer = new Timer { Interval = 2000 };
+            timer.Tick += (_, __) => refresh();
+            page.VisibleChanged += (_, __) => { timer.Enabled = page.Visible; if (page.Visible) refresh(); };
+            FormClosed += (_, __) => timer.Dispose();
             return page;
         }
 

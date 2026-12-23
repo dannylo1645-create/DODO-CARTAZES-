@@ -1,12 +1,12 @@
 ; Instalador do Dodó Express (em Arquivos de Programas: o programa roda com privilégio, então sua pasta não pode ser alterável por qualquer um).
-; makensis -DSEED=caminho/catalogo-inicial.zip -DCREDITOS=caminho/creditos.txt -DBIN=pasta-do-exe -DOUT=saida.exe instalador.nsi
+; makensis -DSEED=caminho/catalogo-inicial.zip -DCREDITOS=caminho/creditos.txt -DBIN=pasta-do-exe -DVERSION=1.2.3 [-DREDE=rede.json] -DOUT=saida.exe instalador.nsi
 Unicode true
 !include "MUI2.nsh"
 !include "LogicLib.nsh"
 !include "x64.nsh"
+!include "FileFunc.nsh"
 !define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\DodoExpress"
 !define RUN "Software\Microsoft\Windows\CurrentVersion\Run"
-!define VERSION "1.2.0"
 
 Name "Dodó Express"
 OutFile "${OUT}"
@@ -57,6 +57,13 @@ Section
   File "${BIN}\DodoExpress.exe.config"
   File "${BIN}\DodoExpress.Core.dll"
   File "/oname=catalogo-inicial.zip" "${SEED}"
+  !ifdef REDE
+    File "/oname=rede.json" "${REDE}"
+  !endif
+  ; O computador principal entrega esta cópia aos caixas.
+  ${If} $EXEPATH != "$INSTDIR\instalador.exe"
+    CopyFiles /SILENT "$EXEPATH" "$INSTDIR\instalador.exe"
+  ${EndIf}
   File "/oname=creditos-das-fotos.txt" "${CREDITOS}"
   ; Versões 1.0 e 1.1: ficavam na pasta do usuário e abriam sem privilégio. O cadastro fica em outra pasta e não é tocado.
   DeleteRegValue HKCU "${RUN}" "DodoExpress"
@@ -92,6 +99,22 @@ Section
   WriteRegStr HKLM "${KEY}" "UninstallString" '"$INSTDIR\desinstalar.exe"'
 SectionEnd
 
+; Atualização pela rede (/S /ATUALIZAR): o programa fechou para se atualizar e volta sozinho, tenha dado certo ou não.
+Function Reabrir
+  ${GetParameters} $R0
+  ClearErrors
+  ${GetOptions} $R0 "/ATUALIZAR" $R1
+  ${IfNot} ${Errors}
+    Exec '"$INSTDIR\DodoExpress.exe" --tarefa --segundo-plano'
+  ${EndIf}
+FunctionEnd
+Function .onInstSuccess
+  Call Reabrir
+FunctionEnd
+Function .onInstFailed
+  Call Reabrir
+FunctionEnd
+
 ; O cadastro (%LOCALAPPDATA%\ComercialDodo\DodoExpress) fica no computador de propósito.
 Section "Uninstall"
   nsExec::Exec 'taskkill /f /im DodoExpress.exe'
@@ -111,6 +134,11 @@ Section "Uninstall"
   Delete "$INSTDIR\catalogo-inicial.zip"
   Delete "$INSTDIR\creditos-das-fotos.txt"
   Delete "$INSTDIR\erro-instalacao.txt"
+  Delete "$INSTDIR\rede.json"
+  Delete "$INSTDIR\instalador.exe"
+  Delete "$INSTDIR\atualizacao.exe"
+  nsExec::Exec 'netsh advfirewall firewall delete rule name=DodoExpress'
+  Pop $0
   Delete "$INSTDIR\desinstalar.exe"
   RMDir "$INSTDIR"
 SectionEnd

@@ -1,6 +1,8 @@
 <Project>
   <PropertyGroup>
-    <Version>1.2.0</Version>
+    <Version Condition="'$(VersaoTeste)' == ''">1.3.0</Version>
+    <Version Condition="'$(VersaoTeste)' != ''">$(VersaoTeste)</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>

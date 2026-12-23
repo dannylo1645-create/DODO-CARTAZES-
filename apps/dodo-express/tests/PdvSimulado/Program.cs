@@ -39,6 +39,18 @@ internal static class Program
     {
         if (args[0] == "--telas") return AdminScreens.Capture(args[1]);
         if (args[0] == "--comum") return Unprivileged.Start(args[1], string.Join(" ", args.Skip(2)));
+        if (args[0] == "--principal")
+        {
+            // Computador principal: rede.json, instalador a oferecer e pasta do catálogo. Fica aberto até ser encerrado.
+            var folder = args[3];
+            var catalog = new CatalogService(new FolderCatalogStore(folder));
+            for (var i = 1; i <= 3; i++) if (catalog.Count < 3) catalog.Save(new Product { Name = "Da rede " + i, Code = (950 + i).ToString() });
+            using (var server = new DodoExpress.App.StoreServer(StoreConfig.Load(args[1])!, catalog.Export, File.ReadAllBytes(args[2])))
+            {
+                File.WriteAllText(Path.Combine(folder, "principal.txt"), server.InstallerVersion);
+                Thread.Sleep(Timeout.Infinite);
+            }
+        }
         if (args[0] == "--nivel")
         {
             File.WriteAllText(args[1], DodoExpress.App.Autostart.IsAdministrator ? "administrador" : "comum");

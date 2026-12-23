@@ -28,14 +28,27 @@ jobs:
           Get-Content saida/telas/resultado.txt -Encoding utf8
           exit $p.ExitCode
       - name: Instalar, atualizar e desinstalar (catálogo fictício)
-        timeout-minutes: 4
+        timeout-minutes: 7
         shell: pwsh
         run: |
           if (-not (Get-Command makensis -ErrorAction SilentlyContinue)) {
             if (-not (Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe")) { choco install nsis -y --no-progress | Out-Null }
             $env:PATH += ";${env:ProgramFiles(x86)}\NSIS"
           }
-          & "$env:ProgramFiles\Git\bin\bash.exe" instalador/gerar.sh instalador/exemplo saida/teste.exe
+          # Chave e senha só deste teste. "localhost" faz este computador ser um caixa cujo principal é ele mesmo.
+          $bash = "$env:ProgramFiles\Git\bin\bash.exe"
+          New-Item -ItemType Directory -Force saida | Out-Null
+          & $bash -c "openssl genrsa -out saida/teste.pem 3072 && openssl genrsa -out saida/estranha.pem 3072"
+          $env:DODO_CHAVE = "saida/teste.pem"
+          & $bash instalador/gerar.sh instalador/exemplo saida/teste.exe
+          if ($LASTEXITCODE) { exit 1 }
+          Copy-Item -Recurse instalador/exemplo saida/caixa
+          $senha = "senha-so-do-teste-automatico-0123456789"
+          Set-Content saida/caixa/rede.json "{`"principal`":`"localhost`",`"segredo`":`"$senha`",`"intervaloSegundos`":3,`"esperaSegundos`":2}"
+          & $bash instalador/gerar.sh saida/caixa saida/caixa.exe
+          $env:VERSAO = "9.9.9"; & $bash instalador/gerar.sh saida/caixa saida/nova.exe
+          Set-Content saida/caixa/rede.json "{`"principal`":`"$env:COMPUTERNAME`",`"segredo`":`"$senha`"}"
+          $env:VERSAO = ""; & $bash instalador/gerar.sh saida/caixa saida/principal.exe
           if ($LASTEXITCODE) { exit 1 }
           $pasta = "$env:ProgramFiles\DodoExpress"; $app = "$pasta\DodoExpress.exe"
           $antiga = "$env:LOCALAPPDATA\Programs\DodoExpress"
@@ -50,6 +63,8 @@ jobs:
             Get-Process | Where-Object MainWindowTitle | ForEach-Object { Write-Host "janela $($_.ProcessName): $($_.MainWindowTitle)" }
             Falha "instalador travou"
           }
+          function Ate($segundos, $condicao) { for ($i = 0; $i -lt $segundos; $i++) { if (& $condicao) { return $true }; Start-Sleep 1 }; return $false }
+          function Produtos { try { (Get-Content $dados -Raw -ErrorAction Stop | ConvertFrom-Json).produtos.Count } catch { 0 } }
           function Fechar { Stop-Process -Name DodoExpress -Force -ErrorAction SilentlyContinue; Start-Sleep 1 }
           # Abre como o usuário comum abriria (sem o "Executar como administrador").
           function AbrirComum($exe, $argumentos) {
@@ -106,6 +121,64 @@ jobs:
           if (-not $LASTEXITCODE) { Falha "deixou a tarefa" }
           if (-not (Test-Path $dados)) { Falha "desinstalar apagou o cadastro" }
           Write-Host "OK    instalador: instala, inicia com o Windows, atualiza sem perder o cadastro e desinstala"
+
+          # Caixa que recebe do principal
+          $rede = (Resolve-Path saida/teste.exe).Path | Split-Path
+          # O principal simulado confia na chave que recebe aqui: com a estranha, só o caixa pode recusar.
+          foreach ($chave in "teste", "estranha") {
+            & $bash -c "python3 instalador/assinar.py publica saida/$chave.pem > saida/$chave.txt"
+            dotnet build tests/PdvSimulado -c Release -v quiet -o "saida/pdv-$chave" "-p:ChavePublica=$rede\$chave.txt" | Out-Null
+            if ($LASTEXITCODE) { Falha "não compilou o principal simulado" }
+          }
+          function Principal($oferece, $chave) {
+            New-Item -ItemType Directory -Force saida/catalogo-principal | Out-Null
+            Remove-Item saida/catalogo-principal/principal.txt -ErrorAction SilentlyContinue
+            $script:servidor = Start-Process -PassThru "saida/pdv-$chave/PdvSimulado.exe" -ArgumentList "--principal","$rede\rede-caixa.json","$rede\$oferece","$rede\catalogo-principal"
+            if (-not (Ate 15 { Test-Path saida/catalogo-principal/principal.txt })) { Falha "principal simulado não abriu" }
+            if ((Get-Content saida/catalogo-principal/principal.txt) -ne "9.9.9") { Falha "principal simulado não ofereceu a versão" }
+          }
+          Set-Content saida/rede-caixa.json "{`"principal`":`"localhost`",`"segredo`":`"$senha`"}"
+          Start-Process -PassThru saida/caixa.exe /S | ForEach-Object { $_.WaitForExit() }
+          schtasks /run /tn DodoExpress | Out-Null; Start-Sleep 8
+          if (-not (Get-Process DodoExpress)) { Falha "sem o principal, o caixa não abriu" }
+          if ((Produtos) -ne 2) { Falha "sem o principal, o caixa perdeu os produtos" }
+          Write-Host "OK    com o principal desligado, o caixa segue com o que tem"
+
+          # Principal oferece um instalador assinado por outra chave
+          Copy-Item saida/nova.exe saida/falsa.exe
+          & $bash -c "python3 instalador/assinar.py assinar saida/estranha.pem 9.9.9 saida/falsa.exe"
+          Principal "falsa.exe" "estranha"
+          if (-not (Ate 30 { (Produtos) -eq 3 })) { Falha "produtos do principal não chegaram" }
+          if (-not (Test-Path "$env:LOCALAPPDATA\ComercialDodo\DodoExpress\backups\antes-de-receber-*.zip")) { Falha "não guardou cópia do cadastro" }
+          Write-Host "OK    produtos do principal chegam ao caixa, com cópia do que havia"
+          Start-Sleep 10
+          Stop-Process -Id $servidor.Id
+          if ((Get-Item $app).VersionInfo.ProductVersion -like "9.*") { Falha "aceitou instalador de outra chave" }
+
+          Write-Host "OK    instalador assinado por outra chave é recusado no caixa"
+          Principal "nova.exe" "teste"
+          if (-not (Ate 60 { (Get-Item $app -ErrorAction SilentlyContinue).VersionInfo.ProductVersion -eq "9.9.9" })) { Falha "não recebeu a versão nova" }
+          if (-not (Ate 20 { Get-Process DodoExpress -ErrorAction SilentlyContinue })) { Falha "não reabriu depois de atualizar" }
+          Start-Sleep 5
+          if ((Produtos) -ne 3) { Falha "a atualização mexeu nos produtos" }
+          Stop-Process -Id $servidor.Id
+          Fechar
+          schtasks /query /tn DodoExpress 2>$null | Out-Null
+          if ($LASTEXITCODE) { Falha "perdeu o início com o Windows" }
+          Write-Host "OK    versão nova chega sozinha com o caixa parado, e o programa reabre"
+
+          # Este computador como principal
+          Start-Process -PassThru saida/principal.exe /S | ForEach-Object { $_.WaitForExit() }
+          if (@(Get-NetFirewallRule -DisplayName DodoExpress -ErrorAction SilentlyContinue).Count -ne 2) { Falha "não liberou a rede" }
+          schtasks /run /tn DodoExpress | Out-Null
+          if (-not (Ate 15 { (Test-NetConnection localhost -Port 47831 -WarningAction SilentlyContinue).TcpTestSucceeded })) { Falha "o principal não atende" }
+          $r = Invoke-WebRequest http://localhost:47831/dodo/catalogo -SkipHttpErrorCheck
+          if ($r.StatusCode -ne 403) { Falha "o principal entregou o catálogo sem a senha: $($r.StatusCode)" }
+          Fechar
+          Start-Process -PassThru "$pasta\desinstalar.exe" "/S _?=$pasta" | ForEach-Object { $_.WaitForExit() }
+          if (Test-Path "$pasta\rede.json") { Falha "deixou a senha da rede" }
+          if (Get-NetFirewallRule -DisplayName DodoExpress -ErrorAction SilentlyContinue) { Falha "deixou a rede liberada" }
+          Write-Host "OK    principal atende só quem tem a senha do mercado"
           exit 0
       - name: Telas da administração
         if: always()

@@ -15,6 +15,9 @@ namespace DodoExpress.App
             ?? Environment.GetEnvironmentVariable("DODO_EXPRESS_DADOS")
             ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ComercialDodo", "DodoExpress");
 
+        /// <summary>Na pasta do programa: só o instalador (administrador) decide de quem este caixa aceita atualização.</summary>
+        public static readonly string NetworkFile = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "rede.json");
+
         [STAThread]
         private static int Main(string[] args)
         {
@@ -54,7 +57,12 @@ namespace DodoExpress.App
         /// <summary>Sem janelas, porque o instalador pode estar em modo silencioso: o erro vai para um arquivo e o instalador avisa.</summary>
         private static int Register(bool firstInstall)
         {
-            try { Autostart.RegisterTasks(firstInstall); return 0; }
+            try
+            {
+                Autostart.RegisterTasks(firstInstall);
+                if (StoreConfig.Load(NetworkFile)?.IsPrincipal(Environment.MachineName) == true) Autostart.OpenFirewall();
+                return 0;
+            }
             catch (Exception e)
             {
                 File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "erro-instalacao.txt"), e.ToString());

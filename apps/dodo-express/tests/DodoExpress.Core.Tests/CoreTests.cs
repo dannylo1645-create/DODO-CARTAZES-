@@ -193,4 +193,57 @@ public sealed class CoreTests : IDisposable
     [InlineData(9, Move.PageUp, 1)]
     public void Setas_na_grade_de_10_com_4_colunas(int from, Move move, int to) =>
         Assert.Equal(to, GridNavigation.Next(from, 10, 4, 2, move));
+
+    [Fact]
+    public void Catalogo_recebido_tem_a_mesma_identidade_do_enviado()
+    {
+        _service.SetPhoto(ByCode("904").Id, new byte[] { 1, 2 }, ".jpg");
+        _service.AddPending(new PendingItem { Code = "999", Note = "Conferir" });
+        var sent = _service.Export();
+        using var memory = new MemoryStream();
+        sent.Write(memory);
+        memory.Position = 0;
+        var received = CatalogPackage.Read(memory);
+        Assert.Equal(sent.ContentId(), received.ContentId());
+
+        var other = new CatalogService(new FolderCatalogStore(Path.Combine(_dir, "caixa")));
+        other.Import(received);
+        Assert.Equal(sent.ContentId(), other.Export().ContentId());
+
+        _service.SetPhoto(ByCode("904").Id, new byte[] { 1, 3 }, ".jpg");
+        Assert.NotEqual(sent.ContentId(), _service.Export().ContentId());
+    }
+
+    [Fact]
+    public void Pedido_so_vale_com_a_senha_do_mercado_e_sem_alteracao()
+    {
+        var store = new StoreConfig { Principal = "PC-1", Secret = new string('a', 40) };
+        var other = new StoreConfig { Principal = "PC-1", Secret = new string('b', 40) };
+        var signature = store.Sign("pedido", "1", "/dodo/catalogo");
+        Assert.True(store.IsSigned(signature, "pedido", "1", "/dodo/catalogo"));
+        Assert.False(store.IsSigned(signature, "pedido", "2", "/dodo/catalogo"));
+        Assert.False(other.IsSigned(signature, "pedido", "1", "/dodo/catalogo"));
+        Assert.False(store.IsSigned(null, "pedido", "1", "/dodo/catalogo"));
+        Assert.True(store.IsPrincipal("pc-1"));
+    }
+
+    [Fact]
+    public void Instalador_so_e_aceito_com_a_assinatura_certa()
+    {
+        using var key = System.Security.Cryptography.RSA.Create(3072);
+        using var stranger = System.Security.Cryptography.RSA.Create(3072);
+        var publicKey = Convert.ToBase64String(key.ExportParameters(false).Modulus!);
+        byte[] Sign(System.Security.Cryptography.RSA with)
+        {
+            var content = new byte[] { 77, 90, 1, 2, 3 }.Concat(System.Text.Encoding.ASCII.GetBytes("1.4.0".PadRight(16))).ToArray();
+            var signature = with.SignData(content, System.Security.Cryptography.HashAlgorithmName.SHA256, System.Security.Cryptography.RSASignaturePadding.Pkcs1);
+            return content.Concat(signature).Concat(System.Text.Encoding.ASCII.GetBytes("DODOASS1")).ToArray();
+        }
+        var file = Sign(key);
+        Assert.Equal(new Version(1, 4, 0), SignedInstaller.VersionOf(file, publicKey));
+        Assert.Null(SignedInstaller.VersionOf(Sign(stranger), publicKey));
+        file[3] ^= 1;
+        Assert.Null(SignedInstaller.VersionOf(file, publicKey));
+        Assert.Null(SignedInstaller.VersionOf(new byte[] { 1, 2, 3 }, publicKey));
+    }
 }

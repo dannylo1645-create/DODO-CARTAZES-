@@ -7,3 +7,5 @@ saida/
 !instalador/exemplo/*.csv
 fotos/
 catalogo*.json
+rede.json
+*.pem

@@ -96,22 +96,47 @@ namespace DodoExpress.Core
         public void Write(string path)
         {
             var temp = path + ".tmp";
-            using (var zip = new ZipArchive(File.Create(temp), ZipArchiveMode.Create))
+            using (var file = File.Create(temp)) Write(file);
+            if (File.Exists(path)) File.Delete(path);
+            File.Move(temp, path);
+        }
+
+        public void Write(Stream stream)
+        {
+            using (var zip = new ZipArchive(stream, ZipArchiveMode.Create, true))
             {
                 using (var s = zip.CreateEntry(CatalogEntry).Open()) JsonFile.Write(s, Catalog);
                 foreach (var photo in Photos)
                     using (var s = zip.CreateEntry("fotos/" + photo.Key, CompressionLevel.NoCompression).Open())
                         s.Write(photo.Value, 0, photo.Value.Length);
             }
-            if (File.Exists(path)) File.Delete(path);
-            File.Move(temp, path);
+        }
+
+        /// <summary>Muda quando qualquer dado ou foto muda; não depende do computador.</summary>
+        public string ContentId()
+        {
+            using (var memory = new MemoryStream())
+            {
+                JsonFile.Write(memory, Catalog);
+                foreach (var photo in Photos.OrderBy(p => p.Key, StringComparer.Ordinal))
+                {
+                    var line = System.Text.Encoding.UTF8.GetBytes(photo.Key + " " + Hash.Sha256(photo.Value) + "\n");
+                    memory.Write(line, 0, line.Length);
+                }
+                return Hash.Sha256(memory.ToArray());
+            }
         }
 
         public static CatalogPackage Read(string path)
         {
+            using (var file = File.OpenRead(path)) return Read(file);
+        }
+
+        public static CatalogPackage Read(Stream stream)
+        {
             try
             {
-                using (var zip = ZipFile.OpenRead(path))
+                using (var zip = new ZipArchive(stream, ZipArchiveMode.Read, true))
                 {
                     var entry = zip.GetEntry(CatalogEntry) ?? throw new CatalogException("Este arquivo não é um catálogo do Dodó Express.");
                     Catalog catalog;
