@@ -53,7 +53,8 @@ jobs:
           function Fechar { Stop-Process -Name DodoExpress -Force -ErrorAction SilentlyContinue; Start-Sleep 1 }
           # Abre como o usuário comum abriria (sem o "Executar como administrador").
           function AbrirComum($exe, $argumentos) {
-            $p = Start-Process -PassThru -Wait $pdv -ArgumentList (@("--comum", "`"$exe`"") + $argumentos)
+            # Sem -Wait: ele esperaria também o programa aberto fechar.
+            $p = Start-Process -PassThru $pdv -ArgumentList (@("--comum", "`"$exe`"") + $argumentos); $p.WaitForExit()
             if ($p.ExitCode) { Falha "não abriu $exe sem privilégio" }
             Start-Sleep 5
           }
