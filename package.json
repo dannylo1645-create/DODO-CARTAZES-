@@ -9,9 +9,6 @@
     "dev:cartazes": "pnpm --filter @dodo/cartazes dev",
     "build:cartazes": "pnpm --filter @dodo/cartazes build",
     "preview:cartazes": "pnpm --filter @dodo/cartazes preview",
-    "dev:express": "pnpm --filter @dodo/express dev",
-    "build:express": "pnpm --filter @dodo/express build",
-    "preview:express": "pnpm --filter @dodo/express preview",
     "build": "pnpm -r --filter ./packages/** --filter ./apps/** build",
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck"

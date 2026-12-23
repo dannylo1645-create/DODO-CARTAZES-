@@ -1,0 +1,34 @@
+# Testa o Dodó Express em um Windows real (com PDV simulado). Não publica nada:
+# o instalador leva o catálogo do mercado, que não pode ficar neste repositório público.
+name: Testar Dodó Express
+on:
+  push:
+    paths: ["apps/dodo-express/**", ".github/workflows/dodo-express.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: apps/dodo-express
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet test tests/DodoExpress.Core.Tests
+      - run: dotnet build src/DodoExpress.App -c Release
+      - run: dotnet build tests/PdvSimulado -c Release
+      - name: Ponta a ponta com PDV simulado
+        shell: pwsh
+        run: |
+          $p = Start-Process -PassThru -Wait tests/PdvSimulado/bin/Release/net462/PdvSimulado.exe -ArgumentList "src/DodoExpress.App/bin/Release/net462/DodoExpress.exe","saida/telas"
+          Get-Content saida/telas/resultado.txt -Encoding utf8
+          exit $p.ExitCode
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: telas
+          path: apps/dodo-express/saida/telas

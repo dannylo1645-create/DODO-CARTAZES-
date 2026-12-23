@@ -1,6 +1,5 @@
-# Publica os apps (PWAs instaláveis e offline) no GitHub Pages a cada push na main:
-# Dodó Cartazes na raiz do endereço e Dodó Express em express/.
-name: Publicar apps
+# Publica o Dodó Cartazes (PWA instalável e offline) no GitHub Pages a cada push na main.
+name: Publicar Dodó Cartazes
 on:
   push:
     branches: [main]
@@ -24,8 +23,6 @@ jobs:
       - run: pnpm -r typecheck
       - run: pnpm -r test
       - run: pnpm --filter @dodo/cartazes build
-      - run: pnpm --filter @dodo/express build
-      - run: cp -r apps/dodo-express/dist apps/dodo-cartazes/dist/express
       - run: touch apps/dodo-cartazes/dist/.nojekyll
       # Publica na branch gh-pages (o GitHub Pages serve dela).
       - uses: peaceiris/actions-gh-pages@v4

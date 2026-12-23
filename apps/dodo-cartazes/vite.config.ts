@@ -41,8 +41,6 @@ export default defineConfig(({ mode }) => ({
         globPatterns: ['**/*.{js,css,html,svg,png,ttf,woff2,webmanifest}'],
         // módulos opcionais do jsPDF (html2canvas, dompurify, canvg) não são usados
         globIgnores: ['**/html2canvas-*.js', '**/purify.es-*.js', '**/index.es-*.js'],
-        // o Dodó Express mora na subpasta express/ do mesmo endereço: não responder por ele
-        navigateFallbackDenylist: [/\/express(\/|$)/],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
       },
     }),
