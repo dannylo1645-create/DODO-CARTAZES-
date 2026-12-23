@@ -80,7 +80,10 @@ Section
   ${If} $0 == ""
     StrCpy $1 " --primeira-vez"
   ${EndIf}
-  ExecWait '"$INSTDIR\DodoExpress.exe" --registrar$1'
+  ExecWait '"$INSTDIR\DodoExpress.exe" --registrar$1' $0
+  ${If} $0 != 0
+    MessageBox MB_ICONEXCLAMATION "O início automático do Dodó Express não foi configurado. Os detalhes estão em $INSTDIR\erro-instalacao.txt" /SD IDOK
+  ${EndIf}
   WriteUninstaller "$INSTDIR\desinstalar.exe"
   WriteRegStr HKLM "${KEY}" "DisplayName" "Dodó Express"
   WriteRegStr HKLM "${KEY}" "DisplayVersion" "${VERSION}"
@@ -107,6 +110,7 @@ Section "Uninstall"
   Delete "$INSTDIR\DodoExpress.Core.dll"
   Delete "$INSTDIR\catalogo-inicial.zip"
   Delete "$INSTDIR\creditos-das-fotos.txt"
+  Delete "$INSTDIR\erro-instalacao.txt"
   Delete "$INSTDIR\desinstalar.exe"
   RMDir "$INSTDIR"
 SectionEnd

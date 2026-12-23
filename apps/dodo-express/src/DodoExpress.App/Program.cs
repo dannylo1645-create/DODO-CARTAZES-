@@ -24,7 +24,7 @@ namespace DodoExpress.App
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
             try
             {
-                if (args.Contains("--registrar")) { Autostart.RegisterTasks(args.Contains("--primeira-vez")); return 0; }
+                if (args.Contains("--registrar")) return Register(args.Contains("--primeira-vez"));
                 if (!args.Contains(Autostart.FromTask) && !Autostart.IsAdministrator && Autostart.OpenByTask()) return 0;
                 if (args.Contains(Autostart.FromTask)) Autostart.RemoveOldStart();
                 using (var mutex = new Mutex(false, @"Local\ComercialDodo.DodoExpress"))
@@ -49,6 +49,17 @@ namespace DodoExpress.App
             }
             catch (CatalogException e) { MessageBox.Show(e.Message, "Dodó Express", MessageBoxButtons.OK, MessageBoxIcon.Error); }
             return 1;
+        }
+
+        /// <summary>Sem janelas, porque o instalador pode estar em modo silencioso: o erro vai para um arquivo e o instalador avisa.</summary>
+        private static int Register(bool firstInstall)
+        {
+            try { Autostart.RegisterTasks(firstInstall); return 0; }
+            catch (Exception e)
+            {
+                File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "erro-instalacao.txt"), e.ToString());
+                return 1;
+            }
         }
 
         /// <summary>Primeira abertura: usa o catálogo que veio com o instalador. Depois: só completa ou renova as fotos do instalador.</summary>

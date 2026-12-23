@@ -102,15 +102,18 @@ namespace DodoExpress.App
             {
                 File.WriteAllText(file, xml, Encoding.Unicode);
                 if (!Schtasks("/create /f /tn " + name + " /xml \"" + file + "\""))
-                    throw new Core.CatalogException("Não consegui configurar o início automático do Dodó Express.");
+                    throw new Core.CatalogException("Não consegui configurar o início automático do Dodó Express. " + _output);
             }
             finally { File.Delete(file); }
         }
 
+        private static string _output = "";
+
         private static bool Schtasks(string arguments)
         {
-            using (var p = Process.Start(new ProcessStartInfo("schtasks.exe", arguments) { CreateNoWindow = true, UseShellExecute = false }))
+            using (var p = Process.Start(new ProcessStartInfo("schtasks.exe", arguments) { CreateNoWindow = true, UseShellExecute = false, RedirectStandardError = true }))
             {
+                _output = p.StandardError.ReadToEnd().Trim();
                 p.WaitForExit();
                 return p.ExitCode == 0;
             }

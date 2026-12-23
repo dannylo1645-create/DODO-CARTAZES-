@@ -28,6 +28,7 @@ jobs:
           Get-Content saida/telas/resultado.txt -Encoding utf8
           exit $p.ExitCode
       - name: Instalar, atualizar e desinstalar (catálogo fictício)
+        timeout-minutes: 4
         shell: pwsh
         run: |
           if (-not (Get-Command makensis -ErrorAction SilentlyContinue)) {
@@ -67,6 +68,7 @@ jobs:
 
           Start-Process -Wait saida/teste.exe /S
           if (-not (Test-Path $app)) { Falha "não instalou" }
+          if (Test-Path "$pasta\erro-instalacao.txt") { Get-Content "$pasta\erro-instalacao.txt"; Falha "não criou as tarefas" }
           if (Test-Path $antiga) { Falha "deixou o programa antigo" }
           if ((Get-ItemProperty $run).DodoExpress) { Falha "deixou o início antigo" }
           $xml = schtasks /query /tn DodoExpress /xml | Out-String
