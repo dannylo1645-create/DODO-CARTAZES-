@@ -34,6 +34,9 @@ namespace DodoExpress.App
                     // --assumir: aberto pela própria versão anterior, que está fechando.
                     try { first = mutex.WaitOne(args.Contains("--assumir") ? 10000 : 0); }
                     catch (AbandonedMutexException) { first = true; }
+                    if (!first && Autostart.CloseWeakerCopy())
+                        try { first = mutex.WaitOne(10000); }
+                        catch (AbandonedMutexException) { first = true; }
                     if (!first) { wake.Set(); return 0; }
                     using (var app = new TrayApp(wake, args.Contains("--segundo-plano"))) Application.Run(app);
                     mutex.ReleaseMutex();

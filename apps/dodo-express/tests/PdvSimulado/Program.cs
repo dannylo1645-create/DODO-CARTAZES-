@@ -40,7 +40,7 @@ internal static class Program
         if (args[0] == "--telas") return AdminScreens.Capture(args[1]);
         if (args[0] == "--nivel")
         {
-            File.WriteAllText(args[1], DodoExpress.App.Native.IsElevated((uint)Process.GetCurrentProcess().Id) ? "administrador" : "comum");
+            File.WriteAllText(args[1], DodoExpress.App.Autostart.IsAdministrator ? "administrador" : "comum");
             return 0;
         }
         _shots = Path.GetFullPath(args[1]);

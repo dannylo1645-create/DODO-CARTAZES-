@@ -169,7 +169,9 @@ namespace DodoExpress.App
             var target = _target;
             if (!await CloseAndReturn()) return;
             var problem = target == null ? "O PDV não estava aberto na frente." : await target.TypeAsync(product.Code, _settings());
-            if (problem != null) Failed?.Invoke(product, problem);
+            if (problem == null) return;
+            if (target != null) problem += " " + target.Diagnosis();
+            Failed?.Invoke(product, problem);
         }
 
         private async void Dismiss()

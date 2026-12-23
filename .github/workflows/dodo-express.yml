@@ -45,10 +45,7 @@ jobs:
           function Fechar { Stop-Process -Name DodoExpress -Force -ErrorAction SilentlyContinue; Start-Sleep 1 }
           # Abre como o usuário comum abriria (sem o "Executar como administrador").
           function AbrirComum($exe, $argumentos) {
-            $acao = if ($argumentos) { New-ScheduledTaskAction -Execute $exe -Argument $argumentos } else { New-ScheduledTaskAction -Execute $exe }
-            $quem = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Limited
-            Register-ScheduledTask -Force -TaskName TesteComum -Action $acao -Principal $quem | Out-Null
-            Start-ScheduledTask TesteComum; Start-Sleep 5
+            runas /trustlevel:0x20000 "\"$exe\" $argumentos" | Out-Null; Start-Sleep 5
           }
           function Pdv($esperado, $caso) {
             $p = Start-Process -PassThru -Wait $pdv -ArgumentList "--instalado","saida/telas",$esperado
@@ -58,6 +55,7 @@ jobs:
           Write-Host "AVISO UAC ligado neste Windows: $((Get-ItemProperty HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System).EnableLUA)"
           AbrirComum $pdv "--nivel $env:RUNNER_TEMP\nivel.txt"
           Write-Host "AVISO nível de um programa aberto normalmente: $(Get-Content $env:RUNNER_TEMP\nivel.txt)"
+          if ((Get-Content $env:RUNNER_TEMP\nivel.txt) -ne "comum") { Falha "o teste não conseguiu abrir um programa sem privilégio" }
 
           # Computador que já tinha a versão 1.0
           New-Item -ItemType Directory -Force $antiga | Out-Null
@@ -73,9 +71,9 @@ jobs:
 
           AbrirComum $app "--tarefa --segundo-plano"
           Pdv "bloqueado" "aberto sem privilégio"
-          Fechar
           AbrirComum $app ""
-          Pdv "digita" "aberto pelo atalho"
+          Pdv "digita" "aberto pelo atalho, com a cópia sem privilégio ainda aberta"
+          if (@(Get-Process DodoExpress).Count -ne 1) { Falha "duas cópias abertas" }
           Fechar
           schtasks /run /tn DodoExpress | Out-Null; Start-Sleep 5
           Pdv "digita" "início com o Windows"

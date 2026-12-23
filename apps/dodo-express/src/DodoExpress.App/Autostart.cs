@@ -20,7 +20,7 @@ namespace DodoExpress.App
         /// <summary>Aberto por uma das tarefas: já está no nível mais alto que este usuário tem.</summary>
         public const string FromTask = "--tarefa";
 
-        public static bool IsAdministrator => Native.IsElevated((uint)Process.GetCurrentProcess().Id);
+        public static bool IsAdministrator => Native.IntegrityOf((uint)Process.GetCurrentProcess().Id) >= Native.HighIntegrity;
 
         public static bool Enabled
         {
@@ -47,6 +47,25 @@ namespace DodoExpress.App
             if (!Application.ExecutablePath.StartsWith(programs + "\\", StringComparison.OrdinalIgnoreCase)) return false;
             Native.AllowSetForegroundWindow(-1);   // a janela aberta pela tarefa pode vir para a frente
             return Schtasks("/run /tn " + OpenTask);
+        }
+
+        /// <summary>Uma cópia aberta sem privilégio (versão antiga) não consegue digitar no PDV: fecha para esta assumir.</summary>
+        public static bool CloseWeakerCopy()
+        {
+            using (var own = Process.GetCurrentProcess())
+            {
+                var level = Native.IntegrityOf((uint)own.Id);
+                var closed = false;
+                foreach (var other in Process.GetProcessesByName(own.ProcessName))
+                    using (other)
+                    {
+                        var theirs = Native.IntegrityOf((uint)other.Id);
+                        if (other.Id == own.Id || other.SessionId != own.SessionId || theirs < 0 || theirs >= level) continue;
+                        try { other.Kill(); closed = true; }
+                        catch (Exception e) when (e is InvalidOperationException || e is System.ComponentModel.Win32Exception) { }
+                    }
+                return closed;
+            }
         }
 
         /// <summary>As versões 1.0 e 1.1 iniciavam sem privilégio pela chave Run de cada usuário.</summary>

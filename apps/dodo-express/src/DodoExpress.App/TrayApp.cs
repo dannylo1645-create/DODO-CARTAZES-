@@ -32,7 +32,13 @@ namespace DodoExpress.App
             _thumbs = new ThumbnailCache(Catalog);
             _overlay = new OverlayForm(Catalog, _thumbs, () => Settings);
             _ = _overlay.Handle;   // cria já, para abrir na hora do atalho e receber avisos de outras threads
-            _overlay.Failed += (product, reason) => Notice.Show(product.Name + "  " + product.Code, "Digite o código manualmente. " + reason);
+            _overlay.Failed += (product, reason) =>
+            {
+                var copied = true;
+                try { Clipboard.SetText(product.Code); }
+                catch (System.Runtime.InteropServices.ExternalException) { copied = false; }
+                Notice.Show(product.Name + "  " + product.Code, (copied ? "Código copiado: use Ctrl + V ou digite. " : "Digite o código manualmente. ") + reason);
+            };
 
             var menu = new ContextMenuStrip();
             menu.Items.Add("Abrir hortifruti", null, (_, __) => _overlay.Open(Category.Hortifruti));

@@ -62,7 +62,9 @@ namespace DodoExpress.App
         [DllImport("kernel32.dll")] public static extern IntPtr OpenProcess(uint access, bool inherit, uint processId);
         [DllImport("kernel32.dll")] public static extern bool CloseHandle(IntPtr handle);
         [DllImport("advapi32.dll")] public static extern bool OpenProcessToken(IntPtr process, uint access, out IntPtr token);
-        [DllImport("advapi32.dll")] public static extern bool GetTokenInformation(IntPtr token, int kind, out int value, int size, out int needed);
+        [DllImport("advapi32.dll")] public static extern bool GetTokenInformation(IntPtr token, int kind, IntPtr value, int size, out int needed);
+        [DllImport("advapi32.dll")] public static extern IntPtr GetSidSubAuthority(IntPtr sid, uint index);
+        [DllImport("advapi32.dll")] public static extern IntPtr GetSidSubAuthorityCount(IntPtr sid);
 
         public static bool IsDown(int key) => (GetAsyncKeyState(key) & 0x8000) != 0;
 
@@ -72,18 +74,29 @@ namespace DodoExpress.App
             return GetGUIThreadInfo(GetWindowThreadProcessId(window, out _), ref info) ? info.Focus : IntPtr.Zero;
         }
 
-        /// <summary>O Windows descarta em silêncio teclas enviadas a um programa com mais privilégio que o nosso.</summary>
-        public static bool IsElevated(uint processId)
+        public const int HighIntegrity = 0x3000;   // administrador; 0x2000 = comum, 0x4000 = sistema
+
+        /// <summary>
+        /// Nível do processo, ou -1 se o Windows não deixa ler. Teclas enviadas a um programa de nível maior que o nosso
+        /// são descartadas em silêncio.
+        /// </summary>
+        public static int IntegrityOf(uint processId)
         {
             const uint queryLimited = 0x1000, tokenQuery = 8;
-            const int tokenElevation = 20;
+            const int tokenIntegrityLevel = 25;
             var process = OpenProcess(queryLimited, false, processId);
-            if (process == IntPtr.Zero) return true;
+            if (process == IntPtr.Zero) return -1;
             try
             {
-                if (!OpenProcessToken(process, tokenQuery, out var token)) return true;
-                try { return GetTokenInformation(token, tokenElevation, out var elevated, 4, out _) && elevated != 0; }
-                finally { CloseHandle(token); }
+                if (!OpenProcessToken(process, tokenQuery, out var token)) return -1;
+                var label = Marshal.AllocHGlobal(256);
+                try
+                {
+                    if (!GetTokenInformation(token, tokenIntegrityLevel, label, 256, out _)) return -1;
+                    var sid = Marshal.ReadIntPtr(label);
+                    return Marshal.ReadInt32(GetSidSubAuthority(sid, (uint)(Marshal.ReadByte(GetSidSubAuthorityCount(sid)) - 1)));
+                }
+                finally { Marshal.FreeHGlobal(label); CloseHandle(token); }
             }
             finally { CloseHandle(process); }
         }

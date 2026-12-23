@@ -51,6 +51,18 @@ namespace DodoExpress.App
             catch (Exception e) when (e is ArgumentException || e is InvalidOperationException) { return ""; }
         }
 
+        private static uint OwnProcess { get { using (var p = Process.GetCurrentProcess()) return (uint)p.Id; } }
+
+        /// <summary>Uma linha para fotografar quando algo não funciona num caixa.</summary>
+        public string Diagnosis() =>
+            "PDV: " + ProcessName(_process) + ", nível " + Level(_process) + ". Dodó Express: nível " + Level(OwnProcess) + ", versão " + System.Windows.Forms.Application.ProductVersion + ".";
+
+        private static string Level(uint process)
+        {
+            var level = Native.IntegrityOf(process);
+            return level < 0 ? "não lido" : level >= 0x4000 ? "sistema" : level >= Native.HighIntegrity ? "administrador" : "comum";
+        }
+
         /// <summary>Devolve o foco ao PDV. Chamar enquanto a janela do Dodó Express ainda está ativa.</summary>
         public void Activate()
         {
@@ -61,9 +73,10 @@ namespace DodoExpress.App
         public async Task<string?> TypeAsync(string code, Settings settings)
         {
             if (!Native.IsWindow(Window)) return "A janela do PDV foi fechada.";
-            using (var current = Process.GetCurrentProcess())
-                if (_process != current.Id && Native.IsElevated(_process) && !Native.IsElevated((uint)current.Id))
-                    return "O PDV está aberto como administrador. Em Administração > Configurações, use \"Abrir como administrador\".";
+            var ours = Native.IntegrityOf(OwnProcess);
+            var theirs = Native.IntegrityOf(_process);
+            if (theirs > ours || (theirs < 0 && ours < Native.HighIntegrity))
+                return "O PDV está aberto como administrador. Em Administração > Configurações, use \"Abrir como administrador\".";
 
             for (var i = 0; !IsReady(); i++)
             {
