@@ -3,7 +3,9 @@
 
 Uso: montar-catalogo.py PASTA SAIDA.zip
 PASTA tem produtos.csv (codigo;nome;categoria;termos separados por vírgula), pendentes.csv
-(codigo;nome;categoria;observacao) e fotos/CODIGO.jpg. Os dados reais do mercado ficam fora do repositório.
+(codigo;nome;categoria;observacao) e fotos/CODIGO.jpg.
+fotos-anteriores.txt (opcional) lista o SHA-256 das fotos de instaladores antigos: na atualização, só essas são trocadas.
+Ao trocar uma foto em fotos/, acrescente antes o SHA-256 da antiga nesse arquivo. Os dados reais do mercado ficam fora do repositório.
 """
 import csv, json, pathlib, re, sys, unicodedata, uuid, zipfile
 from datetime import datetime, timezone
@@ -37,8 +39,10 @@ for r in rows(source / "produtos.csv"):
         "termos": [t.strip() for t in r["termos"].split(",") if t.strip()], "unidade": "", "ativo": True, "foto": stored, "alteradoEm": now,
     })
 pending = [{k: r[k] for k in ("codigo", "nome", "categoria", "observacao")} for r in rows(source / "pendentes.csv")]
+previous = source / "fotos-anteriores.txt"
+replaceable = previous.read_text().split() if previous.exists() else []
 with zipfile.ZipFile(output, "w") as z:
-    z.writestr("catalogo.json", json.dumps({"versao": 1, "produtos": products, "pendentes": pending}, ensure_ascii=False, indent=2))
+    z.writestr("catalogo.json", json.dumps({"versao": 1, "produtos": products, "pendentes": pending, "fotosAnteriores": replaceable}, ensure_ascii=False, indent=2))
     for name, content in photos.items():
         z.writestr("fotos/" + name, content)
 print(f"{len(products)} produtos, {len(photos)} com foto, {len(pending)} pendentes")

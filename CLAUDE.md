@@ -121,7 +121,7 @@ Sempre rode `pnpm test`, `pnpm typecheck` e o e2e antes de entregar mudanças no
 2. Só digitar se a janela **e** o campo de antes voltaram ao foco; senão, avisar com o código e não digitar.
 3. Cursor antes do primeiro número (`|222`), para o operador digitar `2*`.
 4. Código é texto, único entre as duas categorias, inclusive inativos. Pendentes nunca aparecem no caixa.
-5. Atualizar o programa não altera o cadastro; só completa fotos que faltam.
+5. Atualizar o programa não altera o cadastro; só completa fotos que faltam e renova as que vieram de instalador antigo.
 6. Produto sem foto mostra a inicial, nunca a foto de outro produto. KG/UND ainda não aparece no caixa (pedido do usuário em 23/12/2026).
 
 Comandos e arquitetura: `apps/dodo-express/README.md`. O teste ponta a ponta só roda no Windows (GitHub Actions).

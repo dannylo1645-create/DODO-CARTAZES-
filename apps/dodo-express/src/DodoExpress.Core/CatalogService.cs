@@ -148,23 +148,31 @@ namespace DodoExpress.Core
         }
 
         /// <summary>
-        /// Atualização do programa: completa só as fotos que faltam, sem tocar em nada que o mercado cadastrou ou alterou.
+        /// Atualização do programa: completa as fotos que faltam e troca as que vieram de um instalador antigo.
+        /// Não toca em foto escolhida pelo mercado nem em nenhum outro dado do cadastro.
         /// </summary>
-        public int FillMissingPhotos(CatalogPackage package)
+        public int UpdatePhotos(CatalogPackage package)
         {
+            var replaceable = new HashSet<string>(package.Catalog.PreviousPhotos ?? new List<string>(), StringComparer.OrdinalIgnoreCase);
             var next = Copy();
-            var filled = 0;
-            foreach (var p in next.Products.Where(p => p.Photo == ""))
+            var obsolete = new List<string>();
+            var updated = 0;
+            foreach (var p in next.Products)
             {
+                var current = p.Photo == "" ? null : _store.ReadPhoto(p.Photo);
+                if (current != null && !replaceable.Contains(Sha256(current))) continue;
                 var source = package.Catalog.Products.FirstOrDefault(x =>
                     x.Code == p.Code && x.Category == p.Category && TextSearch.Normalize(x.Name) == TextSearch.Normalize(p.Name));
                 if (source == null || !package.Photos.TryGetValue(source.Photo, out var content)) continue;
+                var old = p.Photo;
                 p.Photo = PhotoName.For(p, System.IO.Path.GetExtension(source.Photo));
+                if (old != "" && old != p.Photo) obsolete.Add(old);
                 _store.WritePhoto(p.Photo, content);
-                filled++;
+                updated++;
             }
-            if (filled > 0) Commit(next);
-            return filled;
+            if (updated > 0) Commit(next);
+            foreach (var photo in obsolete) _store.DeletePhoto(photo);
+            return updated;
         }
 
         // ---- internos ----
@@ -191,6 +199,12 @@ namespace DodoExpress.Core
             Products = _catalog.Products.Select(p => p.Clone()).ToList(),
             Pending = _catalog.Pending.ToList(),
         };
+
+        private static string Sha256(byte[] content)
+        {
+            using (var sha = System.Security.Cryptography.SHA256.Create())
+                return BitConverter.ToString(sha.ComputeHash(content)).Replace("-", "");
+        }
 
         private static void Touch(Product p) => p.UpdatedAt = DateTime.UtcNow.ToString("o");
 

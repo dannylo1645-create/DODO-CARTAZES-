@@ -61,10 +61,10 @@ instalador/gerar.sh PASTA_DO_CATALOGO saida.exe   # precisa de NSIS e Python 3
 O teste ponta a ponta roda no GitHub (`.github/workflows/dodo-express.yml`) a cada push nesta pasta.
 
 **A tabela real não entra aqui:** o repositório é público. Ela fica nos arquivos do projeto, em `dodo-express/catalogo`
-(`produtos.csv`, `pendentes.csv`, `fotos/`, `creditos.txt`), e só vai dentro do instalador.
+(`produtos.csv`, `pendentes.csv`, `fotos/`, `fotos-anteriores.txt`, `creditos.txt`), e só vai dentro do instalador.
 
 ## Pendente
 
 - Testar no PDV real e em tela de toque (o Windows do teste automático não aceitou simular toque).
-- Fotos que faltam: filtro "Sem foto" na administração.
+- As fotos são ilustrações de IA enviadas pelo usuário; conferir variedades e cortes com a mercadoria real.
 - KG/UND em destaque no caixa: o campo existe no cadastro, mas a exibição aguarda o usuário.

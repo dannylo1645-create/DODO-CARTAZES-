@@ -42,7 +42,7 @@ namespace DodoExpress.App
             catch (CatalogException e) { MessageBox.Show(e.Message, "Dodó Express", MessageBoxButtons.OK, MessageBoxIcon.Error); }
         }
 
-        /// <summary>Primeira abertura: usa o catálogo que veio com o instalador. Depois: só completa fotos que faltam.</summary>
+        /// <summary>Primeira abertura: usa o catálogo que veio com o instalador. Depois: só completa ou renova as fotos do instalador.</summary>
         public static void ApplySeed(CatalogService catalog, Settings settings)
         {
             var path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "catalogo-inicial.zip");
@@ -53,7 +53,7 @@ namespace DodoExpress.App
             if (catalog.Count > 0 && id == settings.SeedApplied) return;
             var package = CatalogPackage.Read(path);
             if (catalog.Count == 0) catalog.Import(package);
-            else catalog.FillMissingPhotos(package);
+            else catalog.UpdatePhotos(package);
             settings.SeedApplied = id;
         }
 

@@ -155,16 +155,29 @@ public sealed class CoreTests : IDisposable
     public void Foto_fora_da_pasta_e_recusada(string photo) => Assert.False(PhotoName.IsValid(photo));
 
     [Fact]
-    public void Atualizacao_so_completa_fotos_que_faltam()
+    public void Atualizacao_troca_so_as_fotos_do_instalador()
     {
-        _service.SetPhoto(ByCode("904").Id, new byte[] { 1 }, ".jpg");
+        _service.SetPhoto(ByCode("904").Id, new byte[] { 1 }, ".jpg");   // escolhida pelo mercado
+        _service.SetPhoto(ByCode("906").Id, new byte[] { 6 }, ".png");   // veio do instalador antigo
         var package = _service.Export();
-        package.Photos["hortifruti/904-maca-gg.jpg"] = new byte[] { 9 };
-        package.Photos["hortifruti/905-maca-pp.jpg"] = new byte[] { 5 };
-        package.Catalog.Products.Single(p => p.Code == "905").Photo = "hortifruti/905-maca-pp.jpg";
-        Assert.Equal(1, _service.FillMissingPhotos(package));
+        foreach (var (code, name) in new[] { ("904", "maca-gg"), ("905", "maca-pp"), ("906", "coco-seco-gg") })
+        {
+            var photo = $"hortifruti/{code}-{name}.jpg";
+            package.Catalog.Products.Single(p => p.Code == code).Photo = photo;
+            package.Photos[photo] = new byte[] { 9 };
+        }
+        package.Catalog.PreviousPhotos = new() { Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(new byte[] { 6 })).ToLowerInvariant() };
+        var edited = ByCode("906");
+        edited.Unit = "UND";
+        _service.Save(edited);
+
+        Assert.Equal(2, _service.UpdatePhotos(package));
         Assert.Equal(new byte[] { 1 }, _service.Photo(ByCode("904")));
-        Assert.Equal(new byte[] { 5 }, _service.Photo(ByCode("905")));
+        Assert.Equal(new byte[] { 9 }, _service.Photo(ByCode("905")));
+        Assert.Equal(new byte[] { 9 }, _service.Photo(ByCode("906")));
+        Assert.Equal("UND", ByCode("906").Unit);
+        Assert.False(File.Exists(Path.Combine(_dir, "fotos", "hortifruti", "906-coco-seco-gg.png")));
+        Assert.Equal(0, _service.UpdatePhotos(package));
     }
 
     [Theory]

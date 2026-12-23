@@ -68,6 +68,8 @@ namespace DodoExpress.Core
         [DataMember(Name = "versao", Order = 0)] public int Version { get; set; } = 1;
         [DataMember(Name = "produtos", Order = 1)] public List<Product> Products { get; set; } = new List<Product>();
         [DataMember(Name = "pendentes", Order = 2)] public List<PendingItem> Pending { get; set; } = new List<PendingItem>();
+        /// <summary>Só no catálogo do instalador: SHA-256 das fotos de instaladores antigos, que a atualização pode trocar.</summary>
+        [DataMember(Name = "fotosAnteriores", Order = 3, EmitDefaultValue = false)] public List<string>? PreviousPhotos { get; set; }
 
         [OnDeserialized]
         private void Fill(StreamingContext _)

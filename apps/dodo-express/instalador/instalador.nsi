@@ -5,7 +5,7 @@ Unicode true
 !include "LogicLib.nsh"
 !define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\DodoExpress"
 !define RUN "Software\Microsoft\Windows\CurrentVersion\Run"
-!define VERSION "1.0.0"
+!define VERSION "1.1.0"
 
 Name "Dodó Express"
 OutFile "${OUT}"
